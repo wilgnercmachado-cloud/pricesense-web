@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Início do PriceSense: painel de competitividade (rede ou estado), atalhos e relatórios. -->
+<script>
+window.__inRender = null;
+window.addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') window.__inRender = e.data; });
+window.parent.postMessage({ isStreamlitMessage: true, type: 'streamlit:componentReady', apiVersion: 1 }, '*');
+</script>
+<style id="tema"></style>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;color:var(--ink);font:13.5px 'Geist',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+.num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cx{background:var(--surface-solid);border:1px solid var(--line);border-radius:18px}
+#raiz{display:flex;flex-direction:column;gap:16px;padding-bottom:8px}
+/* saudação e escopo */
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:6px 2px 2px}
+.hero h1{margin:0;font:600 30px/1.1 'Geist',sans-serif;letter-spacing:-.035em}
+.hero h1 b{font-weight:600;color:var(--primary)}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.hero p .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin:0 6px 1px 0;box-shadow:0 0 0 3px var(--up-soft)}
+.esc{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--raised);border:1px solid var(--line);flex-wrap:wrap}
+.esc button{height:30px;padding:0 12px;border-radius:10px;font-weight:500;font-size:12.5px;color:var(--muted)}
+.esc button:hover{color:var(--ink)}
+.esc button.on{background:var(--surface-solid);color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08),0 0 0 1px var(--line)}
+/* indicadores */
+.kpis{display:grid;grid-template-columns:1.35fr repeat(4,minmax(0,1fr));gap:12px}
+.k{padding:16px 18px;position:relative;overflow:hidden;min-height:132px;display:flex;flex-direction:column}
+.k .t{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;font-weight:500}
+.k .t i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 13%,transparent);color:var(--c)}
+.k .t i svg{width:15px;height:15px}
+.k .v{margin-top:12px;font:650 28px/1 'Geist',sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.k .v small{font-size:14px;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+.k .s{margin-top:auto;padding-top:8px;color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font:600 11px 'Geist Mono',monospace}
+.chip.bom{background:var(--up-soft);color:var(--up)}.chip.ruim{background:color-mix(in srgb,var(--down) 13%,transparent);color:var(--down)}
+.chip.neu{background:var(--raised);color:var(--muted)}
+.k.ip{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 9%,var(--surface-solid)),var(--surface-solid) 60%)}
+.k.ip .v{font-size:40px}
+.k.ip svg.sp{position:absolute;right:16px;top:44px;width:44%;height:52px;overflow:visible}
+.k.ip .s{position:relative;z-index:1}
+.barra2{height:6px;border-radius:4px;background:var(--raised);overflow:hidden;display:flex;margin-top:10px}
+.barra2 i{display:block;height:100%}
+/* gráfico + estados */
+.meio{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+.pn{padding:16px 18px}
+.pn h2{margin:0;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pn h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.pn h2 .acao{margin-left:auto;font-size:12px;font-weight:500;color:var(--primary)}
+svg.ch{width:100%;height:260px;display:block;margin-top:10px;overflow:visible}
+.leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.leg button{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.leg button i{width:9px;height:9px;border-radius:3px;background:var(--c)}
+.leg button.off{opacity:.4}
+.ests{display:flex;flex-direction:column;margin-top:8px}
+.est{display:grid;grid-template-columns:44px minmax(0,1fr) 74px 62px;align-items:center;gap:10px;padding:10px 8px;border-radius:12px;text-align:left;width:100%}
+.est:hover{background:var(--raised)}
+.est.on{background:var(--primary-soft)}
+.est .uf{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font:600 13px 'Geist Mono',monospace;background:var(--raised);color:var(--ink)}
+.est.on .uf{background:var(--primary);color:#fff}
+.est .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.est .nm small{display:block;color:var(--muted);font-size:11.5px;font-weight:400;margin-top:2px}
+.est svg{width:74px;height:26px;overflow:visible}
+.est .ipv{font:650 15px 'Geist Mono',monospace;text-align:right}
+/* onde agir, ferramentas e relatórios */
+.baixo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+.agir{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.ag{padding:14px;border-radius:14px;border:1px solid var(--line);text-align:left;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,transform .15s;background:var(--surface-solid)}
+.ag:hover{border-color:var(--c);transform:translateY(-1px)}
+.ag .n{font:650 24px 'Geist',sans-serif;letter-spacing:-.03em;color:var(--c)}
+.ag .l{font-weight:500}.ag .d{color:var(--muted);font-size:12px;line-height:1.45}
+.ag .ir{margin-top:auto;font-size:12px;font-weight:500;color:var(--c);display:flex;align-items:center;gap:4px}
+.ferr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.fe{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;border:1px solid var(--line);text-align:left}
+.fe:hover{border-color:var(--primary);background:var(--primary-soft)}
+.fe i{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);flex:none}
+.fe i svg{width:16px;height:16px}
+.fe b{font-weight:500;font-size:12.5px}
+.rels{display:flex;flex-direction:column;margin-top:8px}
+.rel{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:10px;text-align:left;width:100%}
+.rel:hover{background:var(--raised)}
+.rel i{color:var(--muted)}.rel i svg{width:15px;height:15px}
+.rel span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rel small{color:var(--muted);font-size:11.5px}
+#dica{position:fixed;z-index:50;pointer-events:none;background:var(--surface-solid);border:1px solid var(--line);border-radius:12px;padding:9px 11px;
+  box-shadow:0 14px 32px -14px rgba(2,6,23,.45);font-size:12px;opacity:0;transition:opacity .1s;min-width:170px}
+#dica.on{opacity:1}#dica .dt{font-weight:600;margin-bottom:6px}
+#dica .li{display:flex;justify-content:space-between;gap:12px;align-items:center;line-height:1.7}
+#dica .li span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}#dica .li i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+#dica .li b{font-family:'Geist Mono',monospace;font-weight:600}
+.sk{background:linear-gradient(90deg,var(--raised),color-mix(in srgb,var(--raised) 40%,var(--surface-solid)),var(--raised));background-size:200% 100%;animation:sk 1.3s linear infinite;border-radius:8px}
+@keyframes sk{to{background-position:-200% 0}}
+.vazio{color:var(--muted);font-size:12.5px;padding:10px 0}
+@media (max-width:1250px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.k.ip{grid-column:span 3}.meio,.baixo{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head><body><div id="raiz"></div><div id="dica"></div>
+<script>
+(() => {
+const ST = { send(t, x){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: t }, x || {}), '*'); },
+             altura(h){ this.send('streamlit:setFrameHeight', { height: h }); },
+             valor(v){ this.send('streamlit:setComponentValue', { value: v, dataType: 'json' }); } };
+const P_ = { ip: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>', bar: '<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  up: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>', down: '<path d="m3 7 6 6 4-4 8 8"/><path d="M14 17h7v-7"/>', alerta: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+  alvo: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', seta: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  rel: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/><path d="M9 13h6M9 17h4"/>',
+  price_change: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>', campaign: '<path d="M3 11 21 4l-4 17-5-7-9-3Z"/>',
+  query_stats: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 13l2-2 2 2 2-3"/>', sell: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  library_books: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>' };
+const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P_[n] || P_.ip}</svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const nf0 = new Intl.NumberFormat('pt-BR'), nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const moeda = v => { const a = Math.abs(v); return 'R$ ' + (a >= 1e6 ? nf1.format(v / 1e6) + ' mi' : a >= 1e3 ? nf1.format(v / 1e3) + ' mil' : nf0.format(Math.round(v))); };
+const CORES = ['#2D4BFF', '#0CA678', '#E8590C', '#AE3EC9', '#F59F00', '#1098AD', '#E03131', '#5C7CFA', '#94D82D', '#868E96'];
+const $ = id => document.getElementById(id);
+let A = {}, ESC = 'REDE', OCULTOS = new Set();
+const sigla = u => String(u).split(' - ')[0].trim(), nomeUF = u => (String(u).split(' - ')[1] || u).trim();
+const corIP = ip => ip > 1.01 ? 'var(--down)' : ip < .99 ? 'var(--up)' : 'var(--amber)';
+
+/* ---------- números do escopo (rede = estados somados, IP ponderado pela venda) ---------- */
+function escopo(){
+  const E = (A.painel && A.painel.estados) || [], sel = ESC === 'REDE' ? E : E.filter(e => sigla(e.uf) === ESC);
+  const soma = c => sel.reduce((a, e) => a + (+e[c] || 0), 0);
+  const venda = soma('venda') || 1, ip = sel.reduce((a, e) => a + e.ip * (e.venda || 0), 0) / venda;
+  const ser = serieEscopo(sel);
+  return { sel, ip: sel.length ? ip : NaN, itens: soma('itens'), sem: soma('sem_pesquisa'), acima: soma('acima_mercado'), abaixo: soma('abaixo_mercado'),
+    opor: soma('opor_cesta') + soma('opor_nao'), inv: soma('inv_cesta') + soma('inv_nao'), amax: soma('acima_max'), amin: soma('abaixo_min'), ser };
+}
+function serieEscopo(sel){                       /* IP diário do escopo: média dos estados pesada pela quantidade de itens do dia */
+  const S = (A.painel && A.painel.serie) || {}, acc = {};
+  sel.forEach(e => (S[e.uf] || []).forEach(([t, v, q]) => { const a = acc[t] = acc[t] || [0, 0]; a[0] += v * q; a[1] += q; }));
+  return Object.keys(acc).map(Number).sort((a, b) => a - b).map(t => [t, acc[t][0] / acc[t][1]]);
+}
+function spark(ser, w, h, cor){
+  if (ser.length < 2) return '';
+  const v = ser.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+  const pts = ser.map((x, i) => [i / (ser.length - 1) * w, h - 3 - (x[1] - lo) / r * (h - 6)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return `<path d="${d} L${w} ${h} L0 ${h} Z" fill="${cor}" opacity=".12"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="3" fill="${cor}"/>`;
+}
+
+/* ---------- desenho ---------- */
+function montar(){
+  const h = new Date(), dia = h.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('raiz').innerHTML = `
+  <div class="hero"><div><h1>${esc(A.saudacao || 'Olá')}<b>.</b></h1>
+    <p><span class="dot"></span>${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}${A.base ? ' · ' + esc(A.base) : ''}</p></div>
+    <div class="esc" id="esc"></div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="meio"><div class="cx pn"><h2>Índice de preço por estado <small>nosso preço ÷ menor preço do mercado, dia a dia</small></h2>
+      <svg class="ch" id="ch"></svg><div class="leg" id="leg"></div></div>
+    <div class="cx pn"><h2>Estados <small>clique para ver só o estado</small></h2><div class="ests" id="ests"></div></div></div>
+  <div class="baixo"><div class="cx pn"><h2>Onde agir hoje <small id="agirSub"></small></h2><div class="agir" id="agir"></div></div>
+    <div class="cx pn"><h2>Ferramentas</h2><div class="ferr" id="ferr"></div>
+      <h2 style="margin-top:16px">Relatórios recentes</h2><div class="rels" id="rels"></div></div></div>`;
+  $('raiz').addEventListener('click', e => {
+    const b = e.target.closest('[data-esc]'); if (b) { ESC = b.dataset.esc; tudo(); return; }
+    const p = e.target.closest('[data-pg]'); if (p) { ST.valor({ acao: 'ir', pagina: p.dataset.pg, ts: Date.now() }); return; }
+    const r = e.target.closest('[data-rel]'); if (r) ST.valor({ acao: 'relatorio', id: r.dataset.rel, ts: Date.now() });
+    const l = e.target.closest('[data-leg]'); if (l) { const u = l.dataset.leg; OCULTOS.has(u) ? OCULTOS.delete(u) : OCULTOS.add(u); grafico(); }
+  });
+}
+function seletor(){
+  const E = (A.painel && A.painel.estados) || [];
+  $('esc').innerHTML = [['REDE', 'Rede']].concat(E.map(e => [sigla(e.uf), sigla(e.uf)])).map(([k, t]) =>
+    `<button data-esc="${esc(k)}" class="${ESC === k ? 'on' : ''}">${esc(t)}</button>`).join('');
+}
+function kpis(){
+  const s = escopo(), carregando = A.carregando && !(A.painel && A.painel.estados && A.painel.estados.length);
+  if (carregando) { $('kpis').innerHTML = Array(5).fill('<div class="cx k"><div class="sk" style="height:14px;width:60%"></div><div class="sk" style="height:30px;width:45%;margin-top:16px"></div><div class="sk" style="height:12px;width:70%;margin-top:auto"></div></div>').join(''); return; }
+  const ser = s.ser, ult = ser.length ? ser[ser.length - 1][1] : NaN, ant = ser.length > 7 ? ser[ser.length - 8][1] : NaN;
+  const dv = (ult - ant) * 100, comPesq = Math.max(1, s.itens - s.sem), barato = s.abaixo / comPesq;
+  const ipChip = isFinite(dv) ? `<span class="chip ${dv > 0.05 ? 'ruim' : dv < -0.05 ? 'bom' : 'neu'}">${dv > 0 ? '▲' : dv < 0 ? '▼' : '='} ${nf1.format(Math.abs(dv))} pp</span> em 7 dias` : '';
+  const ipTxt = isFinite(s.ip) ? nf1.format(s.ip * 100) : '–';
+  const k = (cls, cor, i, t, v, sub, extra) => `<div class="cx k ${cls}" style="--c:${cor}"><div class="t"><i>${ic(i)}</i>${t}</div><div class="v">${v}</div>${extra || ''}<div class="s">${sub}</div></div>`;
+  $('kpis').innerHTML =
+    k('ip', corIP(s.ip), 'ip', `Índice de preço · ${ESC === 'REDE' ? 'rede' : ESC}`, `<span style="color:${corIP(s.ip)}">${ipTxt}</span>`,
+      `${ipChip}<span style="margin-left:auto">${s.ip > 1.01 ? 'acima do mercado' : s.ip < .99 ? 'abaixo do mercado' : 'em linha com o mercado'}</span>`,
+      `<svg class="sp" viewBox="0 0 200 58" preserveAspectRatio="none">${spark(ser, 200, 58, corIP(s.ip))}</svg>`)
+    + k('', 'var(--up)', 'alvo', 'Somos mais baratos', `${nf0.format(Math.round(barato * 100))}<small>% dos itens</small>`,
+        `<span class="chip ruim">${nf0.format(s.acima)}</span> itens acima do mercado`,
+        `<div class="barra2"><i style="width:${barato * 100}%;background:var(--up)"></i><i style="width:${s.acima / comPesq * 100}%;background:var(--down)"></i></div>`)
+    + k('', 'var(--primary)', 'up', 'Captura de margem', moeda(s.opor), 'por mês, subindo até o mercado − 0,01')
+    + k('', 'var(--down)', 'down', 'Investimento', moeda(s.inv), 'por mês, vendendo abaixo do custo')
+    + k('', 'var(--amber)', 'alerta', 'Fora das regras de margem', nf0.format(s.amax + s.amin), `${nf0.format(s.amax)} acima da máxima · ${nf0.format(s.amin)} abaixo da mínima`);
+}
+function grafico(){
+  const svg = $('ch'), W = svg.clientWidth || 800, H = 260, pl = 44, pr = 14, pt = 12, pb = 24, dias = (A.painel && A.painel.dias) || [];
+  const S = (A.painel && A.painel.serie) || {}, E = (A.painel && A.painel.estados) || [];
+  const ufs = E.map(e => e.uf).filter(u => S[u] && S[u].length);
+  const vis = ufs.filter(u => !OCULTOS.has(u));
+  $('leg').innerHTML = ufs.map((u, i) => `<button data-leg="${esc(u)}" class="${OCULTOS.has(u) ? 'off' : ''}" style="--c:${CORES[i % CORES.length]}"><i></i>${esc(sigla(u))}</button>`).join('');
+  if (!ufs.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">${A.carregando ? 'Calculando o índice dos estados…' : 'Sem histórico de pesquisa'}</text>`; return; }
+  let lo = Infinity, hi = -Infinity, tMax = 0;
+  vis.forEach(u => S[u].forEach(([t, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); tMax = Math.max(tMax, t); }));
+  if (!isFinite(lo)) { lo = .95; hi = 1.05; }
+  lo = Math.min(lo, 1) - .01; hi = Math.max(hi, 1) + .01; const T = Math.max(tMax, dias.length - 1, 1);
+  const X = t => pl + (W - pl - pr) * t / T, Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo));
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4;
+    g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 5"/><text x="${pl - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)" font-family="Geist Mono">${nf1.format(v * 100)}</text>`; }
+  g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="6 4"/><text x="${W - pr}" y="${Y(1) - 6}" text-anchor="end" font-size="10.5" fill="var(--muted)">100 = igual ao mercado</text>`;
+  [0, Math.round(T / 2), T].forEach(t => g += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="Geist Mono">${esc(dias[t] || '')}</text>`);
+  ufs.forEach((u, i) => { if (OCULTOS.has(u)) return; const cor = CORES[i % CORES.length], on = ESC === 'REDE' || sigla(u) === ESC;
+    const d = S[u].map(([t, v], j) => (j ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+    g += `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${on && ESC !== 'REDE' ? 3 : 2}" stroke-opacity="${on ? 1 : .18}" stroke-linejoin="round" stroke-linecap="round"/>`; });
+  g += `<line id="cur" y1="${pt}" y2="${H - pb}" stroke="var(--line-strong)" opacity="0"/><rect id="hit" x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+  const dica = $('dica'), cur = svg.querySelector('#cur');
+  svg.querySelector('#hit').onmousemove = e => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, t = Math.max(0, Math.min(T, Math.round((x - pl) / ((W - pl - pr) / T))));
+    cur.setAttribute('x1', X(t)); cur.setAttribute('x2', X(t)); cur.setAttribute('opacity', 1);
+    const li = ufs.map((u, i) => [u, i, (S[u].find(p => p[0] === t) || [])[1]]).filter(x => x[2] > 0 && !OCULTOS.has(x[0])).sort((a, b) => b[2] - a[2]);
+    dica.innerHTML = `<div class="dt">${esc(dias[t] || '')}</div>` + (li.length ? li.map(([u, i, v]) => `<div class="li"><span style="--c:${CORES[i % CORES.length]}"><i></i>${esc(nomeUF(u))}</span><b style="color:${corIP(v)}">${nf1.format(v * 100)}</b></div>`).join('') : '<div class="li"><span>Sem dados no dia</span></div>');
+    dica.classList.add('on'); dica.style.left = Math.min(innerWidth - dica.offsetWidth - 8, e.clientX + 14) + 'px'; dica.style.top = Math.max(8, e.clientY - dica.offsetHeight / 2) + 'px'; };
+  svg.querySelector('#hit').onmouseleave = () => { cur.setAttribute('opacity', 0); dica.classList.remove('on'); };
+}
+function estados(){
+  const E = ((A.painel && A.painel.estados) || []).slice().sort((a, b) => b.ip - a.ip), S = (A.painel && A.painel.serie) || {};
+  if (!E.length) { $('ests').innerHTML = Array(5).fill('<div class="est"><div class="sk" style="height:40px"></div><div class="sk" style="height:14px"></div><div></div><div></div></div>').join(''); return; }
+  $('ests').innerHTML = E.map(e => `<button class="est${ESC === sigla(e.uf) ? ' on' : ''}" data-esc="${ESC === sigla(e.uf) ? 'REDE' : esc(sigla(e.uf))}">
+      <span class="uf">${esc(sigla(e.uf))}</span><span class="nm">${esc(nomeUF(e.uf))}<small>${nf0.format(e.itens)} itens · ${nf0.format(e.acima_mercado)} acima do mercado</small></span>
+      <svg viewBox="0 0 74 26" preserveAspectRatio="none">${spark((S[e.uf] || []).map(x => [x[0], x[1]]), 74, 26, corIP(e.ip))}</svg>
+      <span class="ipv" style="color:${corIP(e.ip)}">${nf1.format(e.ip * 100)}</span></button>`).join('');
+}
+function agir(){
+  const s = escopo(), F = (A.ferramentas || []).map(f => f[0]), tem = k => F.includes(k);
+  $('agirSub').textContent = ESC === 'REDE' ? 'na rede' : `em ${ESC}`;
+  const c = (cor, n, l, d, pg, rot) => `<button class="ag" style="--c:${cor}" ${pg && tem(pg) ? `data-pg="${pg}"` : ''}><span class="n">${nf0.format(n)}</span><span class="l">${l}</span><span class="d">${d}</span>
+      ${pg && tem(pg) ? `<span class="ir">${rot} ${ic('seta').replace('<svg', '<svg width="13" height="13"')}</span>` : ''}</button>`;
+  $('agir').innerHTML = c('var(--down)', s.acima, 'Itens acima do mercado', 'Nosso preço mais de 1% acima do menor preço do mercado.', 'regular', 'Precificar')
+    + c('var(--amber)', s.amin, 'Abaixo da margem mínima', 'Preço atual abaixo do piso de margem (cesta −15% ou Profimetrics).', 'regular', 'Revisar')
+    + c('var(--primary)', s.sem, 'Sem pesquisa', 'Itens sem coleta de concorrente no período.', 'pesquisa', 'Ver mercado');
+}
+function atalhos(){
+  $('ferr').innerHTML = (A.ferramentas || []).map(([k, t, i]) => `<button class="fe" data-pg="${esc(k)}"><i>${ic(i)}</i><b>${esc(t)}</b></button>`).join('');
+  const R = A.relatorios || [];
+  $('rels').innerHTML = R.length ? R.map(([id, t, c]) => `<button class="rel" data-rel="${esc(id)}"><i>${ic('rel')}</i><span>${esc(t)}</span><small>${esc(c)}</small></button>`).join('')
+    : '<div class="vazio">Nenhum relatório publicado ainda.</div>';
+}
+function tudo(){ seletor(); kpis(); grafico(); estados(); agir(); ajustar(); }
+function ajustar(){ requestAnimationFrame(() => ST.altura(document.documentElement.scrollHeight + 4)); }
+
+let CHAVE = null;
+function desenhar(msg){
+  A = msg.args || {};
+  $('tema').textContent = `@import url('${A.fonte}');:root{${A.tokens || ''}}`;
+  if (A.chave === CHAVE) return; CHAVE = A.chave;
+  if (!$('kpis')) montar();
+  atalhos(); tudo();
+  if (!desenhar.ok) { desenhar.ok = 1; addEventListener('resize', () => { grafico(); ajustar(); }); }
+}
+window.addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') desenhar(e.data); });
+if (window.__inRender) desenhar(window.__inRender);
+})();
+</script></body></html>
