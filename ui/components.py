@@ -776,6 +776,24 @@ if (dl) dl.onclick = async () => {{
 
 
 
+def _pasta_tela(arquivo: str, nome: str) -> str:
+    """ui/metrics_comp/<arquivo> copiado como index.html para uma pasta temporária própria (um componente por tela)."""
+    import shutil
+    import tempfile
+    from pathlib import Path as _P
+    origem = _P(__file__).resolve().parent / "metrics_comp"
+    destino = _P(tempfile.gettempdir()) / nome
+    destino.mkdir(parents=True, exist_ok=True)
+    fonte, alvo = origem / arquivo, destino / "index.html"
+    if not alvo.exists() or alvo.stat().st_size != fonte.stat().st_size or alvo.stat().st_mtime < fonte.stat().st_mtime:
+        shutil.copyfile(fonte, alvo)
+    return str(destino)
+
+
+def pasta_inicio() -> str:
+    return _pasta_tela("inicio.html", "pricesense_inicio")
+
+
 def pasta_mercado() -> str:
     """Pasta da tela Market Metrics: ui/metrics_comp/mercado.html copiado como index.html para uma pasta temporária."""
     import shutil
