@@ -450,76 +450,158 @@ def _modo_visao() -> str:
 
 
 def _formacao(df: pd.DataFrame) -> str:
-    """Botão de controle da formação do novo preço: formato (por usuário), percentuais por curva e delta seguro por estado ou filial."""
+    """Regra de Negócio: uma regra para toda a equipe, por estado ou filial (a filial tem prioridade).
+    Formato de acompanhamento (Mercado − 0,01 ou Curva de venda com o % de cada curva) e delta seguro.
+    Administrador grava direto; os demais enviam para aprovação."""
     from core import parametros as pm
     ss = st.session_state
     usuario = ss.get("usuario_login", "")
-    if "reg_formato" not in ss:
-        ss.reg_formato = ((db.carregar_visao(usuario, "formacao_preco") or {}).get("formato")) or "Mercado − 0,01"
-    params = pm.carregar(usuario)
+    params = pm.carregar()
     admin = auth.eh_admin()
-    with st.popover("", icon=":material/tune:", help="Formação do novo preço: formato, curvas de venda e delta seguro"):
-        ui.gaveta_topo("Formação do preço", ss.reg_formato)
-        novo = st.segmented_control("Formato", ["Mercado − 0,01", "Curva de venda"], default=ss.reg_formato, required=True,
-                                    key="reg_formato_sel", width="stretch",
-                                    help="Mercado − 0,01: o novo preço fica 1 centavo abaixo do concorrente. Curva de venda: o novo preço fica no "
-                                         "percentual da curva (A, B ou C) do item na filial em relação ao concorrente.")
-        if novo != ss.reg_formato:
-            ss.reg_formato = novo
-            try:
-                db.salvar_visao(usuario, "formacao_preco", {"formato": novo})
-            except Exception:
-                pass
-            st.rerun()
-        st.caption("Os parâmetros abaixo são seus. Valem para um estado inteiro ou para filiais do estado; a filial tem prioridade sobre o estado."
-                   + ("" if admin else " Sua mudança vai para aprovação do administrador."))
-        ufs = sorted({str(e).split(" - ")[0].strip() for e in df["Estado"].astype(str).unique() if str(e).strip()})
-        c1, c2 = st.columns([1, 2])
-        uf = c1.selectbox("Estado", ufs, key="reg_par_uf")
-        fils = sorted({str(x) for x in df.loc[df["Estado"].astype(str).str.startswith(str(uf) + " "), "Filial"].astype(str).unique()},
-                      key=lambda x: int(x.split(" - ")[0]) if x.split(" - ")[0].isdigit() else 0)
-        escolhidas = c2.multiselect("Filiais", fils, key="reg_par_fil", placeholder="Todas as filiais do estado")
-        cods = [x.split(" - ")[0].strip() for x in escolhidas]
-        atual = params[(params["estado"] == uf) & (params["filial"].astype(str) == (cods[0] if len(cods) == 1 else ""))]
-        base = atual.iloc[0].to_dict() if len(atual) else pm.PADRAO
-        st.markdown("**Curva de venda** <span style='color:var(--ps-muted);font-size:.8rem'>% do preço do concorrente</span>", unsafe_allow_html=True)
-        a1, a2, a3 = st.columns(3)
-        va = a1.number_input("Curva A (%)", 50.0, 150.0, float(base["curva_a"]), 0.5, key=f"reg_par_a_{uf}_{'-'.join(cods)}")
-        vb = a2.number_input("Curva B (%)", 50.0, 150.0, float(base["curva_b"]), 0.5, key=f"reg_par_b_{uf}_{'-'.join(cods)}")
-        vc = a3.number_input("Curva C (%)", 50.0, 150.0, float(base["curva_c"]), 0.5, key=f"reg_par_c_{uf}_{'-'.join(cods)}")
-        st.markdown("**Delta seguro** <span style='color:var(--ps-muted);font-size:.8rem'>distância máxima entre a pesquisa e a moda</span>", unsafe_allow_html=True)
-        d1, d2 = st.columns(2)
-        da = d1.number_input("Acima do custo (±%)", 1.0, 100.0, float(base["delta_acima"]), 0.5, key=f"reg_par_da_{uf}_{'-'.join(cods)}",
-                             help="Quando o preço da pesquisa fica acima do custo: se ele se afastar da moda mais do que isso, o novo preço sai da moda.")
-        db_ = d2.number_input("Abaixo do custo (±%)", 1.0, 100.0, float(base["delta_abaixo"]), 0.5, key=f"reg_par_db_{uf}_{'-'.join(cods)}",
-                              help="Quando a pesquisa levaria o preço para baixo do custo: se ela se afastar da moda mais do que isso, o novo preço sai da moda.")
-        valores = {"curva_a": va, "curva_b": vb, "curva_c": vc, "delta_acima": da, "delta_abaixo": db_}
-        alvo = f"{len(cods)} filial(is) de {uf}" if cods else f"todo o estado {uf}"
-        if st.button(f"Aplicar para {alvo}" if admin else f"Enviar para aprovação ({alvo})", type="primary", width="stretch",
-                     icon=":material/check:" if admin else ":material/send:", key="reg_par_ok"):
-            try:
-                if admin:
-                    pm.salvar(usuario, uf, cods, valores, usuario)
-                    st.toast(f"Parâmetros aplicados para {alvo}.", icon=":material/tune:")
-                    st.rerun()
-                else:
-                    pm.pedir(usuario, uf, cods, valores)
-                    st.toast("Pedido enviado. Os parâmetros entram na sua mesa depois da aprovação do administrador.", icon=":material/pending:")
-            except Exception as exc:
-                st.error(f"Não foi possível gravar: {exc}. Confira a tabela parametros_preco (supabase/migrations.sql).", icon=":material/error:")
-        if not admin:
-            _meus_pedidos("parametros")
-        if len(params):
-            st.markdown("**Seus parâmetros em uso**")
-            for _, r in params.sort_values(["estado", "filial"]).iterrows():
-                q1, q2 = st.columns([5, 1], vertical_alignment="center")
-                q1.caption(f"{r['estado']} {('filial ' + str(r['filial'])) if str(r['filial']) else '(estado inteiro)'}: "
-                           f"A {r['curva_a']:g}%, B {r['curva_b']:g}%, C {r['curva_c']:g}%, delta +{r['delta_acima']:g}% / −{r['delta_abaixo']:g}%")
-                if admin and q2.button("", icon=":material/delete:", key=f"reg_par_rm_{r['estado']}_{r['filial']}", help="Remover"):
-                    pm.remover(usuario, r["estado"], str(r["filial"])); st.rerun()
-        else:
-            st.caption("Sem parâmetros próprios: curvas a 100% e delta de ±25% (acima do custo) e ±15% (abaixo do custo).")
-    return "curva" if ss.reg_formato == "Curva de venda" else "mercado"
+    with st.container(key="reg_regra"):
+        with st.popover("", icon=":material/rule:", help="Regra de Negócio: formato de acompanhamento por estado ou filial"):
+            ui.gaveta_topo("Regra de Negócio", "Vale para toda a equipe")
+            st.caption("Escolha o estado (e, se quiser, filiais dele). A regra da filial tem prioridade sobre a do estado. "
+                       "Sem regra cadastrada, vale Mercado − 0,01." + ("" if admin else " Sua mudança vai para aprovação do administrador."))
+            ufs = sorted({str(e).split(" - ")[0].strip() for e in df["Estado"].astype(str).unique() if str(e).strip()})
+            c1, c2 = st.columns([1, 2])
+            uf = c1.selectbox("Estado", ufs, key="reg_par_uf")
+            fils = sorted({str(x) for x in df.loc[df["Estado"].astype(str).str.startswith(str(uf) + " "), "Filial"].astype(str).unique()},
+                          key=lambda x: int(x.split(" - ")[0]) if x.split(" - ")[0].isdigit() else 0)
+            escolhidas = c2.multiselect("Filiais", fils, key="reg_par_fil", placeholder="Todas as filiais do estado")
+            cods = [x.split(" - ")[0].strip() for x in escolhidas]
+            atual = params[(params["estado"] == uf) & (params["filial"].astype(str) == (cods[0] if len(cods) == 1 else ""))]
+            base = atual.iloc[0].to_dict() if len(atual) else {**pm.PADRAO, "formato": "mercado"}
+            sufixo = f"{uf}_{'-'.join(cods)}"
+            opcoes = list(pm.FORMATOS)
+            formato = st.segmented_control("Acompanhamento", opcoes, format_func=pm.FORMATOS.get, required=True, width="stretch",
+                                           default=base.get("formato") if base.get("formato") in opcoes else "mercado", key=f"reg_par_fmt_{sufixo}",
+                                           help="Mercado − 0,01: o novo preço fica 1 centavo abaixo do concorrente. Curva de venda: o novo preço "
+                                                "fica no % da curva (A, B ou C) do item na filial em relação ao concorrente (é o IP novo da curva).")
+            if formato == "curva":
+                a1, a2, a3 = st.columns(3)
+                va = a1.number_input("Curva A (%)", 50.0, 150.0, float(base["curva_a"]), 0.1, key=f"reg_par_a_{sufixo}", format="%.1f")
+                vb = a2.number_input("Curva B (%)", 50.0, 150.0, float(base["curva_b"]), 0.1, key=f"reg_par_b_{sufixo}", format="%.1f")
+                vc = a3.number_input("Curva C (%)", 50.0, 150.0, float(base["curva_c"]), 0.1, key=f"reg_par_c_{sufixo}", format="%.1f")
+                st.caption(f"IP novo: A {va:g}%, B {vb:g}%, C {vc:g}% do preço do concorrente.")
+            else:
+                va, vb, vc = float(base["curva_a"]), float(base["curva_b"]), float(base["curva_c"])
+            st.markdown("**Delta seguro** <span style='color:var(--ps-muted);font-size:.8rem'>distância máxima entre a pesquisa e a moda</span>", unsafe_allow_html=True)
+            d1, d2 = st.columns(2)
+            da = d1.number_input("Acima do custo (±%)", 1.0, 100.0, float(base["delta_acima"]), 0.5, key=f"reg_par_da_{sufixo}",
+                                 help="Quando o preço da pesquisa fica acima do custo: se ele se afastar da moda mais do que isso, o novo preço sai da moda.")
+            db_ = d2.number_input("Abaixo do custo (±%)", 1.0, 100.0, float(base["delta_abaixo"]), 0.5, key=f"reg_par_db_{sufixo}",
+                                  help="Quando a pesquisa levaria o preço para baixo do custo: se ela se afastar da moda mais do que isso, o novo preço sai da moda.")
+            valores = {"formato": formato, "curva_a": va, "curva_b": vb, "curva_c": vc, "delta_acima": da, "delta_abaixo": db_}
+            alvo = f"{len(cods)} filial(is) de {uf}" if cods else f"todo o estado {uf}"
+            if st.button(f"Aplicar para {alvo}" if admin else f"Enviar para aprovação ({alvo})", type="primary", width="stretch",
+                         icon=":material/check:" if admin else ":material/send:", key="reg_par_ok"):
+                try:
+                    if admin:
+                        pm.salvar(usuario, uf, cods, valores, usuario)
+                        st.toast(f"Regra de Negócio aplicada para {alvo}.", icon=":material/rule:")
+                        st.rerun()
+                    else:
+                        pm.pedir(usuario, uf, cods, valores)
+                        st.toast("Pedido enviado. A regra entra na mesa depois da aprovação do administrador.", icon=":material/pending:")
+                except Exception as exc:
+                    st.error(f"Não foi possível gravar: {exc}. Rode o bloco 19 do banco (supabase/bloco_19_universo_pp.sql).", icon=":material/error:")
+            if not admin:
+                _meus_pedidos("parametros")
+            if len(params):
+                st.markdown("**Regras em uso**")
+                for _, r in params.sort_values(["estado", "filial"]).iterrows():
+                    q1, q2 = st.columns([5, 1], vertical_alignment="center")
+                    fmt = (f"Curva A {r['curva_a']:g}%, B {r['curva_b']:g}%, C {r['curva_c']:g}%" if str(r.get("formato")) == "curva"
+                           else "Mercado − 0,01")
+                    q1.caption(f"{r['estado']} {('filial ' + str(r['filial'])) if str(r['filial']) else '(estado inteiro)'}: {fmt}; "
+                               f"delta +{r['delta_acima']:g}% / −{r['delta_abaixo']:g}%")
+                    if admin and q2.button("", icon=":material/delete:", key=f"reg_par_rm_{r['estado']}_{r['filial']}", help="Remover"):
+                        pm.remover(usuario, r["estado"], str(r["filial"])); st.rerun()
+            else:
+                st.caption("Nenhuma regra cadastrada: Mercado − 0,01 e delta de ±25% (acima do custo) e ±15% (abaixo do custo).")
+    return "curva"          # o % só existe nas linhas com regra de Curva de venda; nas demais vale Mercado − 0,01
+
+
+@st.dialog("Universo PP · Primeiro Preço", width="large")
+def _dialogo_pp(df: pd.DataFrame) -> None:
+    """Configuração do Universo PP por estado ou filial: categorias ligadas e o Low Price de cada grupo
+    (categoria + linha + unidade de medida). Administrador grava direto; os demais enviam para aprovação."""
+    from core import universo_pp as up
+    usuario = st.session_state.get("usuario_login", "")
+    admin = auth.eh_admin()
+    st.caption("Nas categorias ligadas, o **Low Price** de cada grupo (categoria + linha + unidade) fica **0,01 abaixo do menor preço "
+               "de mercado do grupo** em cada filial; os demais produtos do grupo vão para a **moda da filial**. "
+               "A configuração da filial tem prioridade sobre a do estado." + ("" if admin else " Só passa a valer depois da aprovação do administrador."))
+    ufs = sorted({str(e).split(" - ")[0].strip() for e in df["Estado"].astype(str).unique() if str(e).strip()})
+    c1, c2 = st.columns([1, 2])
+    uf = c1.selectbox("Estado", ufs, key="pp_uf")
+    base_uf = df[df["Estado"].astype(str).str.startswith(uf + " ")]
+    fils = sorted({str(x) for x in base_uf["Filial"].astype(str).unique()}, key=lambda x: int(x.split(" - ")[0]) if x.split(" - ")[0].isdigit() else 0)
+    escolhidas = c2.multiselect("Filiais", fils, key="pp_fil", placeholder="Todas as filiais do estado")
+    cods = [x.split(" - ")[0].strip() for x in escolhidas]
+    cfg_tab = up.configuracoes()
+    atual = cfg_tab[(cfg_tab["estado"] == uf) & (cfg_tab["filial"].astype(str) == (cods[0] if len(cods) == 1 else ""))]
+    cfg = dict(atual.iloc[0]["config"]) if len(atual) else {"categorias": [], "low": {}}
+    at = up.atributos(base_uf)
+    cats = sorted(at["Categoria"].str.upper().unique())
+    ativas = st.multiselect("Categorias com o Universo PP ligado", cats, default=[c for c in cfg.get("categorias", []) if c in cats],
+                            key=f"pp_cats_{uf}_{'-'.join(cods)}", placeholder="Escolha as categorias (ex.: as da cesta de alto giro)")
+    low = {}
+    sem_dado = 0
+    for cat in ativas:
+        g = at[at["Categoria"].str.upper() == cat]
+        sem_dado += int(((g["linha"] == "") | (g["unidade"] == "")).sum())
+        g = g[(g["linha"] != "") & (g["unidade"] != "")]
+        with st.expander(f"{cat} · {g.groupby(['linha', 'unidade']).ngroups} grupo(s)", expanded=len(ativas) <= 2):
+            if g.empty:
+                st.caption("Nenhum produto desta categoria tem linha e unidade de medida. Envie a LINHA na importação de Proporções.")
+                continue
+            for (lin, un), gg in g.groupby(["linha", "unidade"], sort=True):
+                k = up.chave_grupo(cat, lin, un)
+                opcoes = [None] + [int(x) for x in gg["id_produto"].dropna()]
+                nomes = dict(zip(gg["id_produto"].dropna().astype(int), gg["Produto"]))
+                pad = (cfg.get("low") or {}).get(k)
+                escolha = st.selectbox(f"{lin} · {un}  ({len(gg)} produto{'s' if len(gg) != 1 else ''})", opcoes,
+                                       index=opcoes.index(int(pad)) if pad is not None and int(pad) in opcoes else 0,
+                                       format_func=lambda x, n=nomes: "Sem Low Price (todos vão para a moda)" if x is None else n.get(x, str(x)),
+                                       key=f"pp_low_{uf}_{'-'.join(cods)}_{k}")
+                if escolha is not None:
+                    low[k] = int(escolha)
+    if sem_dado:
+        st.caption(f"{ui.numero(sem_dado)} produto(s) dessas categorias estão sem linha ou unidade de medida e não entram em grupo.")
+    alvo = f"{len(cods)} filial(is) de {uf}" if cods else f"todo o estado {uf}"
+    config = {"categorias": ativas, "low": low}
+    b1, b2 = st.columns([2, 1])
+    if b1.button(f"Aplicar para {alvo}" if admin else f"Enviar para aprovação ({alvo})", type="primary", width="stretch",
+                 icon=":material/check:" if admin else ":material/send:", key="pp_ok", disabled=not ativas and not len(atual)):
+        try:
+            if admin:
+                up.salvar(uf, cods, config, usuario)
+                st.toast(f"Universo PP aplicado para {alvo}.", icon=":material/sell:")
+                st.rerun()
+            else:
+                up.pedir(usuario, uf, cods, config)
+                st.toast("Configuração enviada. Ela entra na mesa depois da aprovação do administrador.", icon=":material/pending:")
+        except Exception as exc:
+            st.error(f"Não foi possível gravar: {exc}. Rode o bloco 19 do banco (supabase/bloco_19_universo_pp.sql).", icon=":material/error:")
+    if admin and len(atual) and b2.button("Desligar neste escopo", width="stretch", icon=":material/delete:", key="pp_rm"):
+        up.remover(uf, cods[0] if len(cods) == 1 else "")
+        st.rerun()
+    if not admin:
+        _meus_pedidos("universo_pp")
+    if len(cfg_tab):
+        st.markdown("**Configurações em uso**")
+        for r in cfg_tab.sort_values(["estado", "filial"]).itertuples():
+            c = r.config or {}
+            st.caption(f"{r.estado} {('filial ' + str(r.filial)) if str(r.filial) else '(estado inteiro)'}: "
+                       f"{len(c.get('categorias', []))} categoria(s), {len(c.get('low', {}))} Low Price · {r.atualizado_por or ''}")
+
+
+def _botao_pp(df: pd.DataFrame) -> None:
+    with st.container(key="reg_pp_abrir"):
+        if st.button("", icon=":material/sell:", help="Universo PP (Primeiro Preço): Low Price por categoria, linha e unidade", key="reg_pp_btn"):
+            _dialogo_pp(df)
 
 
 def _target_versao() -> str:
@@ -673,7 +755,8 @@ def _profimetrics(secao: str) -> None:
         st.caption((f"{ui.numero(len(props))} produtos filhos na base PROP% ({ui.numero(int((props['proporcao'] == 100).sum()))} similares 100% e "
                     f"{ui.numero(int((props['proporcao'] != 100).sum()))} proporcionais). " if len(props) else "Nenhuma proporção cadastrada. ")
                    + "Envie a base com ID_PRODUTO, ID_PAI e Proporcao. Ela define o PAI de cada família (a mesa precifica só o PAI) "
-                   "e os proporcionais; cada envio substitui a proporção do mesmo produto.")
+                   "e os proporcionais; cada envio substitui a proporção do mesmo produto. Coluna opcional LINHA (Universo PP): "
+                   "grava a linha do produto na dim_produto; a linha pode vir sozinha, sem ID_PAI e Proporcao.")
         if not auth.eh_admin():
             _meus_pedidos("proporcoes")
         arq_p = st.file_uploader("Base PROP% (XLSX)", type=["xlsx", "xls"], key="reg_prop", label_visibility="collapsed")
@@ -681,14 +764,16 @@ def _profimetrics(secao: str) -> None:
                      disabled=arq_p is None, key="reg_prop_salvar"):
             if not admin:
                 _pedir_aprovacao("proporcoes", arq_p, lambda a: (lambda d: {"relacoes": int(len(d)), "similares": int((d["proporcao"] == 100).sum()),
-                                                                             "proporcionais": int((d["proporcao"] != 100).sum())})(pp.ler_planilha(a)))
+                                                                             "proporcionais": int((d["proporcao"] != 100).sum()),
+                                                                             "linhas": int(len(d.attrs.get("linhas", [])))})(pp.ler_planilha(a)))
                 return
             try:
                 barra = st.progress(0.0, text="Cruzando com a dim_produto e gravando as proporções")
                 r = pp.salvar(pp.ler_planilha(arq_p), progresso=lambda x: barra.progress(x, text="Gravando as proporções"))
                 barra.empty()
                 st.toast(f"Base PROP% atualizada: {ui.numero(r['enviadas'])} enviadas ({ui.numero(r['substituidas'])} substituídas), "
-                         f"{ui.numero(r['mantidas'])} mantidas; {ui.numero(r['total'])} relações valem na precificação.", icon=":material/check_circle:")
+                         f"{ui.numero(r['mantidas'])} mantidas; {ui.numero(r['total'])} relações valem na precificação."
+                         + (f" Linha gravada em {ui.numero(r['linhas'])} produtos." if r.get("linhas") else ""), icon=":material/check_circle:")
                 st.rerun()
             except pp.ErroProporcao as exc:
                 st.error(str(exc), icon=":material/error:")
@@ -722,7 +807,8 @@ def _dados_mesa(filtros: str, versao: str, _df_all, _meta, _regras, _props, _tra
         return None, len(b), ""
     from core import parametros as pm
     from core import target as tg
-    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b)})
+    from core import universo_pp as up
+    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b), **up.por_linha(b)})
     return dados, len(b), hashlib.md5((dados[:4000] + dados[-4000:] + str(len(dados))).encode()).hexdigest()[:12]
 
 
@@ -735,8 +821,12 @@ def render() -> None:
     st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:4.1rem 1rem 0 1rem !important}"
             # filtros e regras ficam na barra do topo, ao lado dos botões de tela cheia e tema
             ".st-key-reg_topo{position:fixed !important;top:11px;right:168px;z-index:1000002;width:auto !important;gap:6px}"
-            ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button{height:38px;min-height:38px;"
+            ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button,"
+            ".st-key-reg_pp_abrir button{height:38px;min-height:38px;"
             "border-radius:19px;padding:0 12px;background:var(--ps-surface);border:1px solid var(--ps-line)}"
+            ".st-key-reg_topo{flex-wrap:nowrap !important}"
+            ".st-key-reg_topo > [data-testid='stLayoutWrapper'],.st-key-reg_topo .st-key-reg_regra,.st-key-reg_topo .st-key-reg_pp_abrir"
+            "{width:auto !important;min-width:0 !important;flex:0 0 auto !important}"
             "[data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock']{gap:.4rem}</style>")
     fonte = _fonte()
     if fonte is None:
@@ -763,6 +853,7 @@ def render() -> None:
         f = _filtros(df_all)
         if modo == "pricing":
             formato = _formacao(df_all)
+            _botao_pp(df_all)
             _uploads(rel, meta, df_all)
         else:
             formato = "mercado"
@@ -779,12 +870,19 @@ def render() -> None:
     props = pp.carregar()
     from core import trava as tv, parametros as pm
     travas = tv.carregar()
-    params = pm.carregar(st.session_state.get("usuario_login", ""))
+    params = pm.carregar()
+    from core import universo_pp as up
+    try:                                     # unidade de medida lida da descrição vai para a dim_produto (uma vez por base)
+        up.sincronizar_unidades(f"{rel.get('id')}:{rel.get('atualizado_em')}", df_all)
+    except Exception:
+        pass
+    pp_cfg = up.configuracoes()
     _, pf_meta = pf.carregar()
     versao = "|".join([str(rel.get("id")), str(rel.get("atualizado_em")), gr.VERSAO, str((meta.get("p1067") or {}).get("em")), str(pf_meta.get("atualizado_em")), str(pf_meta.get("linhas")),
                        str(len(props)), str(float(props["proporcao"].sum()) if len(props) else 0),
                        str(len(travas)), str(float(travas["margem_min"].sum()) if len(travas) else 0), str(travas["atualizado_em"].max() if len(travas) else ""),
                        st.session_state.get("usuario_login", ""), str(params.drop(columns=["atualizado_em", "atualizado_por"]).to_dict("records")) if len(params) else "",
+                       str(pp_cfg[["estado", "filial", "config"]].to_dict("records")) if len(pp_cfg) else "", str(len(up.dimensao())),
                        _target_versao()])
     ufs_mesa = permitidos or []
     if ao_vivo.get("ufs_vivos"):                                        # assistindo: só os estados ao vivo
