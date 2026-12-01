@@ -547,20 +547,34 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
     cats = sorted(at["Categoria"].str.upper().unique())
     ativas = st.multiselect("Categorias com o Universo PP ligado", cats, default=[c for c in cfg.get("categorias", []) if c in cats],
                             key=f"pp_cats_{uf}_{'-'.join(cods)}", placeholder="Escolha as categorias (ex.: as da cesta de alto giro)")
-    low = {}
-    sem_dado = 0
+    low, novas_linhas, sem_dado = {}, {}, 0
     for cat in ativas:
-        g = at[at["Categoria"].str.upper() == cat]
-        sem_dado += int(((g["linha"] == "") | (g["unidade"] == "")).sum())
-        g = g[(g["linha"] != "") & (g["unidade"] != "")]
-        with st.expander(f"{cat} · {g.groupby(['linha', 'unidade']).ngroups} grupo(s)", expanded=len(ativas) <= 2):
+        g0 = at[at["Categoria"].str.upper() == cat].dropna(subset=["id_produto"]).copy()
+        g0["id_produto"] = g0["id_produto"].astype(int)
+        with st.expander(f"{cat} · {len(g0)} produto(s)", expanded=len(ativas) <= 2):
+            st.caption("Preencha a **Linha** de cada produto (ex.: SEMIDESNATADO, TRADICIONAL, EXTRA FORTE). A unidade vem da descrição. "
+                       "Produtos com a mesma linha e unidade formam um grupo; escolha o Low Price de cada grupo logo abaixo.")
+            ed = st.data_editor(
+                g0[["id_produto", "Produto", "unidade", "linha"]].rename(columns={"id_produto": "Código", "unidade": "Unidade", "linha": "Linha"}),
+                hide_index=True, width="stretch", key=f"pp_lin_{uf}_{cat}", num_rows="fixed",
+                disabled=["Código", "Produto", "Unidade"],
+                column_config={"Linha": st.column_config.TextColumn("Linha", help="Linha do produto dentro da categoria", max_chars=60)})
+            ed["Linha"] = ed["Linha"].fillna("").astype(str).str.strip().str.upper()
+            antes = dict(zip(g0["id_produto"], g0["linha"]))
+            for cod, lin in zip(ed["Código"], ed["Linha"]):
+                if lin and lin != antes.get(int(cod), ""):
+                    novas_linhas[int(cod)] = lin
+            g = ed.rename(columns={"Código": "id_produto", "Unidade": "unidade", "Linha": "linha"})
+            sem_dado += int(((g["linha"] == "") | (g["unidade"] == "")).sum())
+            g = g[(g["linha"] != "") & (g["unidade"] != "")]
             if g.empty:
-                st.caption("Nenhum produto desta categoria tem linha e unidade de medida. Envie a LINHA na importação de Proporções.")
+                st.caption("Nenhum grupo ainda: preencha a Linha dos produtos acima.")
                 continue
+            st.markdown(f"**Low Price por grupo** · {g.groupby(['linha', 'unidade']).ngroups} grupo(s)")
             for (lin, un), gg in g.groupby(["linha", "unidade"], sort=True):
                 k = up.chave_grupo(cat, lin, un)
-                opcoes = [None] + [int(x) for x in gg["id_produto"].dropna()]
-                nomes = dict(zip(gg["id_produto"].dropna().astype(int), gg["Produto"]))
+                opcoes = [None] + [int(x) for x in gg["id_produto"]]
+                nomes = dict(zip(gg["id_produto"].astype(int), gg["Produto"]))
                 pad = (cfg.get("low") or {}).get(k)
                 escolha = st.selectbox(f"{lin} · {un}  ({len(gg)} produto{'s' if len(gg) != 1 else ''})", opcoes,
                                        index=opcoes.index(int(pad)) if pad is not None and int(pad) in opcoes else 0,
@@ -569,7 +583,8 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
                 if escolha is not None:
                     low[k] = int(escolha)
     if sem_dado:
-        st.caption(f"{ui.numero(sem_dado)} produto(s) dessas categorias estão sem linha ou unidade de medida e não entram em grupo.")
+        st.caption(f"{ui.numero(sem_dado)} produto(s) dessas categorias ainda estão sem linha ou unidade e não entram em grupo.")
+    linhas_lista = [{"id_produto": c, "linha": l} for c, l in novas_linhas.items()]
     alvo = f"{len(cods)} filial(is) de {uf}" if cods else f"todo o estado {uf}"
     config = {"categorias": ativas, "low": low}
     b1, b2 = st.columns([2, 1])
@@ -577,11 +592,14 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
                  icon=":material/check:" if admin else ":material/send:", key="pp_ok", disabled=not ativas and not len(atual)):
         try:
             if admin:
+                if linhas_lista:
+                    up.gravar_linhas(linhas_lista)
                 up.salvar(uf, cods, config, usuario)
-                st.toast(f"Universo PP aplicado para {alvo}.", icon=":material/sell:")
+                st.toast(f"Universo PP aplicado para {alvo}." + (f" Linha gravada em {len(linhas_lista)} produto(s)." if linhas_lista else ""),
+                         icon=":material/sell:")
                 st.rerun()
             else:
-                up.pedir(usuario, uf, cods, config)
+                up.pedir(usuario, uf, cods, config, linhas_lista)
                 st.toast("Configuração enviada. Ela entra na mesa depois da aprovação do administrador.", icon=":material/pending:")
         except Exception as exc:
             st.error(f"Não foi possível gravar: {exc}. Rode o bloco 19 do banco (supabase/bloco_19_universo_pp.sql).", icon=":material/error:")
