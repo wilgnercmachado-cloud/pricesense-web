@@ -320,3 +320,16 @@ varejo. Sem custo na base, a margem não é medida. O histórico (gráfico) e a 
   abaixo da moda e onde estamos acima. Gráficos com o preço de cada bandeira ao passar o mouse.
 - Extrações em Excel no navegador: produtos e estados; por filial.
 
+## Universo PP e Regra de Negócio da equipe (27/11/2026)
+- Banco: `supabase/bloco_19_universo_pp.sql` (dim_produto.linha e unidade_medida, funções atualizar_linhas e
+  preencher_unidades, parametros_preco.formato, tabela universo_pp).
+- Universo PP (`core/universo_pp.py`): nas categorias ligadas (por estado ou filial; a filial tem prioridade), grupo =
+  categoria + linha + unidade. Low Price = menor preço de mercado (vencedor) do grupo na filial − 0,01; demais do grupo =
+  moda da filial. Respeita teto e piso (trava/margem mínima) como o resto da mesa. Regras 10 e 11 na mesa.
+  Linha: coluna opcional LINHA na importação de Proporções. Unidade: lida da descrição e gravada onde estiver vazia.
+  Botão "Universo PP" no topo e na barra da mesa; analista envia para aprovação, admin grava direto.
+- Regra de Negócio (`core/parametros.py`): uma regra para toda a equipe (usuario = "EQUIPE"), por estado ou filial,
+  com o formato gravado (Mercado − 0,01 ou Curva de venda com o % de cada curva). Botão no topo e na barra da mesa.
+  Regras antigas por usuário deixam de valer.
+- Mesa: saíram "Próximo preço pendente" e "Retirar aceite dos itens filtrados".
+
