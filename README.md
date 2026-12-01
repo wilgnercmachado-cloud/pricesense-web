@@ -333,3 +333,11 @@ varejo. Sem custo na base, a margem não é medida. O histórico (gráfico) e a 
   Regras antigas por usuário deixam de valer.
 - Mesa: saíram "Próximo preço pendente" e "Retirar aceite dos itens filtrados".
 
+## Novo Início e nova entrada (01/12/2026)
+- Início (`ui/metrics_comp/inicio.html`, componente `inicio_v2`, servido por `ui.components.pasta_inicio`): saudação,
+  escopo Rede/estado, índice de preço com tendência de 7 dias, % de itens mais baratos, captura, investimento, fora das
+  regras; gráfico do IP por estado com valores ao passar o mouse; lista de estados; "Onde agir hoje"; atalhos e relatórios.
+  Usa o mesmo `mc.painel_estados` de antes (nada novo do Supabase).
+- Entrada (`views/login.py`): painel escuro da marca à esquerda (luz em movimento lento, quadro de mercado ilustrativo)
+  e formulário à direita; sem o zoom de 90% nessa tela.
+
