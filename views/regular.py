@@ -825,8 +825,12 @@ def _dados_mesa(filtros: str, versao: str, _df_all, _meta, _regras, _props, _tra
         return None, len(b), ""
     from core import parametros as pm
     from core import target as tg
-    from core import universo_pp as up
-    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b), **up.por_linha(b)})
+    from core import critico as cr, universo_pp as up
+    try:
+        crit = cr.por_linha(b, _meta.get("hist"))
+    except Exception:
+        crit = {}
+    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b), **up.por_linha(b), **crit})
     return dados, len(b), hashlib.md5((dados[:4000] + dados[-4000:] + str(len(dados))).encode()).hexdigest()[:12]
 
 
@@ -836,7 +840,7 @@ def _abrir_backup(caminho: str, versao: str) -> dict:
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:4.1rem 1rem 0 1rem !important}"
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}"
             # filtros e regras ficam na barra do topo, ao lado dos botões de tela cheia e tema
             ".st-key-reg_topo{position:fixed !important;top:11px;right:168px;z-index:1000002;width:auto !important;gap:6px}"
             ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button,"

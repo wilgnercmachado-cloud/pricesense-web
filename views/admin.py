@@ -172,6 +172,38 @@ def _aba_concorrentes() -> None:
             st.dataframe(sem, hide_index=True, width="stretch")
 
 
+def _aba_dimensao() -> None:
+    """Importação da dimensão de produtos: cruza com a dim_produto do Supabase sem apagar nada."""
+    from core import dim_produto as dp
+    st.caption("Envie a dimensão de produtos (CSV com ponto e vírgula ou Excel) com as colunas da dim_produto: id_produto, id_fornecedor, "
+               "produto, departamento, id_categoria_comercial, categoria_comercial, id_marca, marca, id_pai, proporcao, linha e "
+               "unidade_medida. Só id_produto é obrigatória. Produto que já existe é atualizado com o que vier preenchido (célula vazia "
+               "mantém o valor atual), produto novo é incluído e quem não estiver no arquivo continua como está.")
+    arq = st.file_uploader("Arquivo da dimensão de produtos", type=["csv", "txt", "xlsx", "xls"], key="adm_dim_arq", label_visibility="collapsed")
+    if not arq:
+        return
+    try:
+        with st.spinner("Lendo o arquivo"):
+            df = dp.ler(arq)
+    except dp.ErroDimensao as exc:
+        st.error(str(exc), icon=":material/error:")
+        return
+    r = dp.resumo(df)
+    ui.indicadores([("Produtos no arquivo", r["produtos"], "lista" if "lista" in ui._ICONES else "pessoas", "primary"),
+                    ("Com linha", r["com_linha"], "mapa", "neutro"), ("Com unidade de medida", r["com_unidade"], "relogio", "neutro")])
+    st.caption("Colunas reconhecidas: " + ", ".join(r["colunas"]))
+    if st.button(f"Importar {ui.numero(r['produtos'])} produtos para a dim_produto", type="primary", icon=":material/upload:", key="adm_dim_ok"):
+        barra = st.progress(0.0, text="Enviando")
+        try:
+            res = dp.importar(df, progresso=lambda f, t: barra.progress(f / t, text=f"Enviando {ui.numero(f)} de {ui.numero(t)}"))
+        except Exception as exc:
+            st.error(f"Não foi possível importar: {exc}. Rode o bloco 20 do banco (supabase/bloco_20_dim_produto.sql).", icon=":material/error:")
+            return
+        barra.empty()
+        st.success(f"Dimensão atualizada: {ui.numero(res['atualizados'])} produtos atualizados e {ui.numero(res['inseridos'])} incluídos. "
+                   "Nada foi apagado.", icon=":material/check_circle:")
+
+
 def render() -> None:
     if not auth.eh_admin():
         ui.cabecalho("Administração")
@@ -205,10 +237,12 @@ def render() -> None:
     _painel_trafego()
     abas = st.tabs([f"Solicitações ({len(pendentes)})", f"Usuários ({len(ativos)})",
                     f"Clusters ({len(pedidos_cluster)})", f"Bloqueados ({len(bloqueados)})", f"Uploads ({len(uploads)})",
-                    "Concorrentes por filial"])
+                    "Concorrentes por filial", "Dimensão de produtos"])
 
     with abas[5]:
         _aba_concorrentes()
+    with abas[6]:
+        _aba_dimensao()
 
     with abas[4]:
         if not uploads:

@@ -16,7 +16,7 @@ _BOT = components.declare_component("price_bot", path=_pasta_telas())
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:4.1rem 1rem 0 1rem !important}</style>")
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}</style>")
     lojas = db.lojas_completas()
     from core import auth
     permitidos = auth.estados_permitidos()
