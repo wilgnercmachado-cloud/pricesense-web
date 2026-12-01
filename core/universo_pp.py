@@ -142,18 +142,19 @@ def remover(estado: str, filial: str) -> None:
     configuracoes.clear()
 
 
-def pedir(usuario: str, estado: str, filiais: list[str], config: dict) -> None:
+def pedir(usuario: str, estado: str, filiais: list[str], config: dict, linhas: list[dict] | None = None) -> None:
     from core import aprovacoes as ap
-    corpo = json.dumps({"estado": estado, "filiais": filiais, "config": config}).encode()
+    corpo = json.dumps({"estado": estado, "filiais": filiais, "config": config, "linhas": linhas or []}).encode()
     resumo = {"estado": estado, "filiais": len(filiais) or "todas", "categorias": len(config.get("categorias", [])),
-              "low_price": len(config.get("low", {}))}
+              "low_price": len(config.get("low", {})), "linhas_de_produto": len(linhas or [])}
     ap.enviar("universo_pp", usuario, f"Universo PP {estado}", corpo, resumo)
 
 
 def aplicar_pedido(conteudo: bytes, admin: str) -> str:
     p = json.loads(conteudo)
+    lin = gravar_linhas(p.get("linhas") or [])
     n = salvar(p["estado"], p.get("filiais") or [], p["config"], admin)
-    return f"Universo PP de {p['estado']} em {n} escopo(s)"
+    return f"Universo PP de {p['estado']} em {n} escopo(s)" + (f"; linha gravada em {lin} produtos" if lin else "")
 
 
 # ---------------------------------------------------------------- grupos e papel de cada linha da mesa
