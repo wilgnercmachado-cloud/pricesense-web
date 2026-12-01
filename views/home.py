@@ -10,9 +10,9 @@ import streamlit.components.v1 as components
 from core import auth, mercado as mc, profimetrics as pf, reports, state
 from ui import theme
 
-from ui.components import pasta_telas as _pasta_telas
+from ui.components import pasta_inicio as _pasta_inicio
 RAIZ = Path(__file__).resolve().parent.parent
-_HOME = components.declare_component("home_metrics", path=_pasta_telas())
+_HOME = components.declare_component("inicio_v2", path=_pasta_inicio())
 DESCR = {"preco_bot": ("PriceBot", "sell", "Cole preços, aplique a régua e gere a importação"),
          "promo": ("Metrics Promo", "campaign", "Valide encartes, conflitos e o calendário de campanhas"),
          "pesquisa": ("Pesquisa de Mercado", "query_stats", "30 dias de coletas, ranking e tendência por estado"),
@@ -39,7 +39,7 @@ def _versao() -> tuple[str, dict | None]:
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:1500px !important;padding:3.6rem 1rem 1rem 1rem !important}</style>")
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:1440px !important;padding:4.4rem 1.25rem 1rem 1.25rem !important}</style>")
     paginas = st.session_state.get("_pages", {})
     try:
         versao, rel = _versao()
@@ -55,9 +55,12 @@ def render() -> None:
     relatorios = [[r["id"], r.get("titulo") or "", str(r.get("categoria") or "")] for r in rels]
     carregando = bool(versao) and pronto is None
     chave = hashlib.md5(f"{versao}|{base}|{len(relatorios)}|{len(ferramentas)}|{carregando}".encode()).hexdigest()[:10]
-    ret = _HOME(app="home", chave=chave, tokens=_tokens(), fonte=theme.FONTE_URL, painel=painel or {"estados": [], "serie": {}, "dias": []},
-                carregando=carregando, ferramentas=ferramentas, relatorios=relatorios, base=base, saudacao=f"Olá, {state.primeiro_nome()}",
-                key="home_metrics", default=None)
+    import datetime as _dt
+    hora = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=-3))).hour
+    ola = "Bom dia" if 5 <= hora < 12 else "Boa tarde" if 12 <= hora < 18 else "Boa noite"
+    ret = _HOME(chave=chave, tokens=_tokens(), fonte=theme.FONTE_URL, painel=painel or {"estados": [], "serie": {}, "dias": []},
+                carregando=carregando, ferramentas=ferramentas, relatorios=relatorios, base=base, saudacao=f"{ola}, {state.primeiro_nome()}",
+                key="inicio_v2", default=None)
     if isinstance(ret, dict) and ret.get("ts") != st.session_state.get("_home_ts"):
         st.session_state._home_ts = ret.get("ts")
         if ret.get("acao") == "ir" and ret.get("pagina") in paginas:

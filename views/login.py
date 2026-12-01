@@ -249,29 +249,85 @@ def _form_cadastro() -> None:
         st.rerun()
 
 
+def _painel_marca() -> None:
+    """Lado esquerdo da entrada: painel escuro da marca, com luz em movimento lento e um quadro de mercado ilustrativo."""
+    import base64
+    from pathlib import Path
+    logo = Path(__file__).resolve().parent.parent / "assets" / "logo_dark.svg"
+    src = "data:image/svg+xml;base64," + base64.b64encode(logo.read_bytes()).decode() if logo.exists() else ""
+    linhas = [("Leite cond. semid. 395G", "5,98", "5,99", "99,8", "bom"), ("Café torrado 250G", "15,49", "14,90", "104,0", "ruim"),
+              ("Arroz tipo 1 1KG", "4,79", "4,79", "100,0", "neu"), ("Óleo de soja 900ML", "7,49", "7,59", "98,7", "bom")]
+    tab = "".join(f"<div class='lg-row' style='--d:{i * .9}s'><span>{n}</span><b>{a}</b><b>{m}</b><em class='{c}'>{ip}</em></div>"
+                  for i, (n, a, m, ip, c) in enumerate(linhas))
+    st.html(f"""<div class='lg-esq'><div class='lg-luz a'></div><div class='lg-luz b'></div><div class='lg-grade'></div>
+      <div class='lg-in'>
+        <div class='lg-logo'>{f"<img src='{src}' alt='PriceSense'>" if src else "PriceSense"}</div>
+        <h1>Preço certo,<br><span>antes do mercado.</span></h1>
+        <p>Concorrência, encartes, moda de mercado e o novo preço de cada loja no mesmo lugar, a partir das bases que o time já usa.</p>
+        <div class='lg-quadro'><div class='lg-cab'><i></i>Leitura de mercado <small>ilustrativo</small></div>
+          <div class='lg-row h'><span>Produto</span><b>Nosso</b><b>Mercado</b><em>IP</em></div>{tab}</div>
+        <div class='lg-tags'><span>PriceMetrics</span><span>Metrics Promo</span><span>Market Metrics</span><span>PriceBot</span><span>Universo PP</span></div>
+      </div>
+      <div class='lg-rodape'>Time Price · Grupo Mateus</div></div>""")
+
+
+_CSS_LOGIN = """<style>
+header[data-testid='stHeader'],#ps-fs,.st-key-ps_tema{display:none !important}
+:root{--ps-zoom:1 !important}
+[data-testid='stMainBlockContainer']{padding:0 !important;max-width:none !important}
+[data-testid='stMain'],[data-testid='stAppViewContainer'] > section{padding-top:0 !important}
+.st-key-ps_login_esq [data-testid='stElementContainer'],.st-key-ps_login_esq [data-testid='stHtml']{width:100% !important}
+[data-testid='stMainBlockContainer'] > div > [data-testid='stLayoutWrapper'] > [data-testid='stHorizontalBlock']{gap:0 !important}
+.st-key-ps_login_esq{min-height:100vh;padding:0 !important}
+.st-key-ps_login_dir{padding:16vh 7% 4vh !important}
+.st-key-ps_login_dir > div{max-width:410px;width:100%;margin:0 auto}
+.lg-esq{position:relative;overflow:hidden;min-height:100vh;background:#060A1C;color:#E8ECF7;display:flex;flex-direction:column;border-radius:0 28px 28px 0}
+.lg-luz{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:lgmove 18s ease-in-out infinite alternate}
+.lg-luz.a{width:520px;height:520px;background:#2D4BFF;top:-160px;left:-120px}
+.lg-luz.b{width:440px;height:440px;background:#16C79A;bottom:-180px;right:-120px;animation-duration:24s;opacity:.35}
+@keyframes lgmove{to{transform:translate(90px,70px) scale(1.12)}}
+.lg-grade{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(ellipse at 30% 30%,#000 30%,transparent 75%)}
+.lg-in{position:relative;z-index:1;padding:7vh 9% 0;display:flex;flex-direction:column;gap:22px;flex:1}
+.lg-logo img{height:34px}
+.lg-esq h1{margin:2vh 0 0;font:650 clamp(34px,3.6vw,54px)/1.04 'Geist',sans-serif;letter-spacing:-.045em;color:#fff}
+.lg-esq h1 span{background:linear-gradient(90deg,#7C8CFF,#2BD99F);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lg-esq p{margin:0;max-width:520px;color:#A9B3CF;font-size:15px;line-height:1.6}
+.lg-quadro{max-width:520px;border-radius:18px;padding:14px 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px)}
+.lg-cab{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#fff;margin-bottom:8px}
+.lg-cab i{width:8px;height:8px;border-radius:50%;background:#2BD99F;box-shadow:0 0 0 4px rgba(43,217,159,.18);animation:lgpulso 2s infinite}
+.lg-cab small{margin-left:auto;font-weight:400;color:#7D88A8;font-size:11px}
+@keyframes lgpulso{50%{box-shadow:0 0 0 7px rgba(43,217,159,0)}}
+.lg-row{display:grid;grid-template-columns:minmax(0,1fr) 62px 66px 58px;gap:8px;align-items:center;padding:8px 6px;border-radius:10px;font-size:12.5px;
+  animation:lgscan 3.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+.lg-row.h{animation:none;color:#7D88A8;font-size:11px;padding-top:2px;padding-bottom:4px}
+.lg-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#D7DDF0}
+.lg-row b{font:500 12.5px 'Geist Mono',monospace;text-align:right;color:#fff}.lg-row.h b{font:inherit;color:inherit}
+.lg-row em{font:600 11.5px 'Geist Mono',monospace;font-style:normal;text-align:center;border-radius:6px;padding:2px 0}
+.lg-row em.bom{background:rgba(43,217,159,.15);color:#2BD99F}.lg-row em.ruim{background:rgba(255,107,107,.15);color:#FF8A8A}.lg-row em.neu{background:rgba(245,159,0,.15);color:#FFC24D}
+@keyframes lgscan{0%,70%,100%{background:transparent}35%{background:rgba(124,140,255,.12)}}
+.lg-tags{display:flex;flex-wrap:wrap;gap:8px}.lg-tags span{font-size:12px;color:#C3CBE3;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.12)}
+.lg-rodape{position:relative;z-index:1;padding:20px 9% 26px;color:#6E7896;font-size:12px}
+.ps-login-ola{text-align:left !important}
+.ps-login-ola h2{font:650 30px/1.15 'Geist',sans-serif !important;letter-spacing:-.035em !important;margin:14px 0 6px !important}
+.ps-login-ola .sub{color:var(--ps-muted) !important}
+.lg-rod-dir{margin-top:28px;color:var(--ps-muted);font-size:12px;display:flex;align-items:center;gap:6px}
+@media (max-width:900px){.st-key-ps_login_esq{display:none}.lg-esq{display:none}}
+@media (prefers-reduced-motion:reduce){.lg-luz,.lg-row,.lg-cab i{animation:none}}
+</style>"""
+
+
 def render() -> None:
     if st.session_state.get("logado"):
         _depois_de_entrar()
         return
-
-    st.html("<style>header[data-testid='stHeader'],#ps-fs{display:none !important}"
-            "[data-testid='stMainBlockContainer']{padding-top:5vh}</style>")
-    _fundo()
-    t = theme.tokens()
-    esq, _, dir_ = st.columns([1.3, 0.08, 0.82], vertical_alignment="center")
+    st.html(_CSS_LOGIN)
+    esq, dir_ = st.columns([1.08, 0.92], gap=None, vertical_alignment="top")
     with esq:
-        st.html(f"<div class='ps-login-brand'>{ui.marca_html()}<i class='ps-login-live'></i><small>ao vivo</small></div>"
-                "<h1 class='ps-login-h1'>Inteligência de mercado para decisões de "
-                "<span class='ps-rot'><span><em>preço</em><em>margem</em><em>competitividade</em><em>sortimento</em><em>preço</em></span></span>.</h1>"
-                "<p class='ps-login-p'>Concorrência, encartes, moda de mercado e projeções no mesmo painel, "
-                "a partir das bases que a equipe já usa.</p>")
-        with st.container(key="ps_login_graf"):
-            _grafico_mercado()
-        pills = [(t["primary"], "Moda de mercado"), (t["up"], "Índice de competitividade"),
-                 (t["amber"], "Validação de encartes"), (t["down"], "Optimus"), (t["muted"], "Relatórios da equipe")]
-        st.html("<div class='ps-login-pills'>" + "".join(f"<span style='--c:{c}'><i></i>{ui.esc(n)}</span>" for c, n in pills) + "</div>")
+        with st.container(key="ps_login_esq"):
+            _painel_marca()
     with dir_:
-        with st.container(border=True, key="psc_login"):
+        with st.container(key="ps_login_dir"):
             aviso = st.session_state.pop("_flash_login", None)
             if aviso:
                 st.success(aviso, icon=":material/check_circle:")
@@ -279,3 +335,4 @@ def render() -> None:
                 _form_cadastro()
             else:
                 _form_entrar()
+            st.html("<div class='lg-rod-dir'>Acesso restrito ao time de Pricing. Problemas para entrar? Fale com um administrador.</div>")
