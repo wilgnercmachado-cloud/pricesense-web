@@ -347,7 +347,54 @@ def _css(t: dict) -> str:
         extra = _css_optimus()
     else:
         extra = _css_neon("45,75,255", "14,159,110", claro=True)
-    return _css_base(t, v) + extra_widgets + extra
+    return _css_base(t, v) + extra_widgets + extra + _css_lateral()
+
+
+def _css_lateral() -> str:
+    """Menu lateral (no lugar do menu no topo): largo com nomes, ou só ícones ("trilho") pelo botão de encolher.
+    A escolha fica no navegador (html.ps-rail). Nada aqui pode ter o sinal de menor seguido de letra (o st.html
+    descartaria o estilo inteiro)."""
+    return """
+section[data-testid="stSidebar"] { width: 248px !important; min-width: 248px !important; max-width: 248px !important;
+  background: var(--ps-surface-solid) !important; border-right: 1px solid var(--ps-line) !important; box-shadow: none !important;
+  transition: width .18s ease, min-width .18s ease, max-width .18s ease; }
+section[data-testid="stSidebar"] > div { background: transparent !important; }
+[data-testid="stSidebarResizeHandle"], [data-testid="stSidebarCollapseButton"] { display: none !important; }
+[data-testid="stSidebarHeader"] { padding: 18px 16px 10px !important; height: auto !important; margin: 0 !important; }
+[data-testid="stSidebarHeader"] img, [data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 30px !important; max-width: 184px !important; }
+[data-testid="stSidebarContent"] { display: flex; flex-direction: column; padding-left: 6px !important; padding-right: 6px !important; }
+[data-testid="stSidebarNav"] { padding: 4px 6px 12px !important; width: 100% !important; align-self: stretch !important; }
+[data-testid="stSidebarNavItems"], [data-testid="stSidebarNavItems"] li, [data-testid="stSidebarNavLinkContainer"] { width: 100% !important; }
+[data-testid="stSidebarNavItems"] { padding: 0 !important; max-height: none !important; }
+[data-testid="stNavSectionHeader"] { margin: 18px 10px 6px !important; padding: 0 !important; font-size: 11px !important; font-weight: 600 !important;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ps-muted) !important; opacity: .8; }
+[data-testid="stNavSectionHeader"] * { color: var(--ps-muted) !important; }
+a[data-testid="stSidebarNavLink"] { height: 40px !important; border-radius: 11px !important; padding: 0 12px !important; margin: 1px 0 !important;
+  gap: 11px !important; color: var(--ps-ink) !important; transition: background .12s, color .12s; }
+a[data-testid="stSidebarNavLink"] span { color: var(--ps-ink) !important; font-size: 13.5px !important; font-weight: 500 !important; }
+a[data-testid="stSidebarNavLink"]:hover { background: var(--ps-raised) !important; }
+a[data-testid="stSidebarNavLink"][aria-current="page"] { background: var(--ps-primary-soft) !important; box-shadow: inset 3px 0 0 var(--ps-primary); }
+a[data-testid="stSidebarNavLink"][aria-current="page"] span { color: var(--ps-primary) !important; font-weight: 600 !important; }
+a[data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] { font-size: 20px !important; color: var(--ps-muted) !important; }
+a[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] { color: var(--ps-primary) !important; }
+#ps-rail-bt { position: absolute; top: 20px; right: 12px; z-index: 5; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  border: 1px solid var(--ps-line); background: var(--ps-surface-solid); color: var(--ps-muted); cursor: pointer; transition: color .12s, border-color .12s; }
+#ps-rail-bt:hover { color: var(--ps-primary); border-color: var(--ps-primary); }
+#ps-rail-bt svg { width: 16px; height: 16px; transition: transform .18s; }
+html.ps-rail section[data-testid="stSidebar"] { width: 76px !important; min-width: 76px !important; max-width: 76px !important; }
+html.ps-rail #ps-rail-bt { position: static; margin: 4px auto 6px; }
+html.ps-rail #ps-rail-bt svg { transform: rotate(180deg); }
+html.ps-rail [data-testid="stSidebarHeader"] { padding: 18px 0 4px !important; justify-content: center !important; flex-direction: column !important; align-items: center !important; gap: 8px; }
+html.ps-rail [data-testid="stSidebarHeader"] img { width: 30px !important; height: 30px !important; object-fit: cover; object-position: left center; }
+html.ps-rail [data-testid="stNavSectionHeader"] { height: 1px; overflow: hidden; margin: 12px 18px 8px !important; background: var(--ps-line); color: transparent !important; }
+html.ps-rail [data-testid="stNavSectionHeader"] * { display: none !important; }
+html.ps-rail [data-testid="stSidebarNav"] { padding: 4px 12px !important; }
+html.ps-rail a[data-testid="stSidebarNavLink"] { justify-content: center !important; padding: 0 !important; }
+html.ps-rail a[data-testid="stSidebarNavLink"] > span[label], html.ps-rail a[data-testid="stSidebarNavLink"] [data-testid="stMarkdownContainer"] { display: none !important; }
+html.ps-rail a[data-testid="stSidebarNavLink"][aria-current="page"] { box-shadow: none; }
+header[data-testid="stHeader"] { height: 3.4rem !important; }
+@media (max-width: 900px) { html.ps-rail section[data-testid="stSidebar"] { width: 248px !important; min-width: 248px !important; } }
+"""
 
 
 def _css_base(t: dict, v: str) -> str:
@@ -405,7 +452,7 @@ iframe[data-testid="stCustomComponentV1"] {{ width: 100% !important; }}
 }}
 [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stBottomBlockContainer"] {{ background: transparent !important; }}
 [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
-[data-testid="stToolbarActions"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] {{ display: none !important; }}
+[data-testid="stToolbarActions"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"] {{ display: none !important; }}
 [data-testid="stMainBlockContainer"] {{ max-width: 1440px; padding: 5.2rem 2.5rem 5rem; }}
 @media (max-width: 760px) {{ [data-testid="stMainBlockContainer"] {{ padding: 4.6rem 1rem 4rem; }} }}
 /* troca de tema suave, só em propriedades baratas de animar */

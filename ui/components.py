@@ -527,6 +527,21 @@ const d = window.parent.document, w = window.parent;
     }
   };
   w.__psArrumaDireita = arrumaDireita;
+  /* menu lateral: botão de encolher (só ícones) ou expandir; a escolha fica guardada neste navegador */
+  const trilho = () => {
+    let on = false; try { on = w.localStorage.getItem('ps_rail') === '1'; } catch (e) {}
+    d.documentElement.classList.toggle('ps-rail', on);
+    const cab = d.querySelector('[data-testid="stSidebarHeader"]');
+    if (cab && !d.getElementById('ps-rail-bt')) {
+      const b = d.createElement('button'); b.id = 'ps-rail-bt'; b.type = 'button';
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>';
+      b.onclick = () => { const novo = !d.documentElement.classList.contains('ps-rail'); try { w.localStorage.setItem('ps_rail', novo ? '1' : '0'); } catch (e) {}
+        d.documentElement.classList.toggle('ps-rail', novo); b.title = novo ? 'Expandir o menu' : 'Encolher o menu (só ícones)'; };
+      cab.appendChild(b); }
+    const bt = d.getElementById('ps-rail-bt'); if (bt) bt.title = on ? 'Expandir o menu' : 'Encolher o menu (só ícones)';
+    d.querySelectorAll('a[data-testid="stSidebarNavLink"]').forEach(a => { if (!a.title) a.title = (a.innerText || '').trim(); });
+  };
+  trilho(); if (!w.__psTrilho) { w.__psTrilho = true; w.setInterval(trilho, 800); }
   const ajustaIlha = () => { arrumaDireita(); const nav = d.querySelector('[data-testid="stTopNav"]'); if (!nav) return;
     /* largura natural = soma dos itens clicáveis (Início, Ferramentas, ...), medidos direto, sem depender da estrutura interna */
     const els = [...nav.querySelectorAll('[data-testid="stTopNavLink"], [data-testid="stTopNavSection"]')].filter(e => e.getClientRects().length);
