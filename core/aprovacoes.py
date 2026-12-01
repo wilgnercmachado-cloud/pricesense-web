@@ -8,7 +8,7 @@ import uuid
 
 from core import db
 
-TIPOS = {"profimetrics": "Regras de margem (Profimetrics)", "proporcoes": "Base PROP% (proporcionais)", "trava": "Trava mínima (acordo)", "parametros": "Formação de preço (curvas e delta)",
+TIPOS = {"profimetrics": "Regras de margem (Profimetrics)", "proporcoes": "Base PROP% (proporcionais)", "trava": "Trava mínima (acordo)", "parametros": "Regra de Negócio (formato, curvas e delta)", "universo_pp": "Universo PP (Primeiro Preço)",
          "margens": "Nova margem objetiva, mínima e máxima", "target": "Preço target (fornecedor)"}
 
 
@@ -75,6 +75,13 @@ def aprovar(pedido: dict, admin: str, progresso=None, itens_editados: list[dict]
     elif pedido["tipo"] == "parametros":
         from core import parametros as pm
         msg = pm.aplicar_pedido(bruto.getvalue(), admin)
+    elif pedido["tipo"] == "universo_pp":
+        from core import notificacoes as nt, universo_pp as up
+        msg = up.aplicar_pedido(bruto.getvalue(), admin)
+        try:
+            nt.enviar([pedido["usuario"]], "pp_aprovado", "Universo PP aprovado", f"{admin} aprovou a sua configuração do Universo PP: {msg}.")
+        except Exception:
+            pass
     elif pedido["tipo"] == "target":
         from core import notificacoes as nt, target as tg
         bruto.name = pedido.get("nome_arquivo") or "target.xlsx"
@@ -92,7 +99,8 @@ def aprovar(pedido: dict, admin: str, progresso=None, itens_editados: list[dict]
         msg = f"{r['linhas']} travas mínimas"
     else:
         r = pp.salvar(pp.ler_planilha(bruto), progresso=progresso)
-        msg = f"{r['enviadas']} relações enviadas ({r['substituidas']} substituídas, {r['mantidas']} mantidas; {r['total']} no total)"
+        msg = (f"{r['enviadas']} relações enviadas ({r['substituidas']} substituídas, {r['mantidas']} mantidas; {r['total']} no total)"
+               + (f"; linha gravada em {r['linhas']} produtos" if r.get("linhas") else ""))
     _decidir(pedido["id"], "aprovado", admin, msg)
     try:
         db.sb().storage.from_("relatorios").remove([pedido["caminho"]])

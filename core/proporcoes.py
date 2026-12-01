@@ -30,7 +30,7 @@ def ler_planilha(arquivo) -> pd.DataFrame:
             if hasattr(arquivo, "seek"):
                 arquivo.seek(0)
             cab = pd.read_excel(arquivo, sheet_name=0, engine=motor, nrows=0)
-            usar = [c for c in cab.columns if _norm(c) in ("idproduto", "idpai", "proporcao")]
+            usar = [c for c in cab.columns if _norm(c) in ("idproduto", "idpai", "proporcao", "linha")]
             if hasattr(arquivo, "seek"):
                 arquivo.seek(0)
             bruto = pd.read_excel(arquivo, sheet_name=0, engine=motor, usecols=usar or None)   # só as 3 colunas: leitura bem mais rápida
@@ -48,10 +48,20 @@ def ler_planilha(arquivo) -> pd.DataFrame:
     df = pd.DataFrame({"id_produto": pd.to_numeric(bruto[mapa["idproduto"]], errors="coerce"),
                        "id_pai": pd.to_numeric(bruto[mapa["idpai"]], errors="coerce"),
                        "proporcao": pd.to_numeric(bruto[mapa["proporcao"]], errors="coerce")})
+    # coluna opcional LINHA (Universo PP): vale até em linha sem PAI/proporção (só a linha do produto)
+    linhas = pd.DataFrame(columns=["id_produto", "linha"])
+    if "linha" in mapa:
+        lin = bruto[mapa["linha"]].astype(str).str.strip().str.upper()
+        ok = df["id_produto"].notna() & lin.ne("") & ~lin.isin(["NAN", "NONE", "-"])
+        linhas = pd.DataFrame({"id_produto": df.loc[ok, "id_produto"].astype("int64"), "linha": lin[ok]}).drop_duplicates("id_produto", keep="last")
     df = df.dropna()
     df = df[(df["proporcao"] > 0) & (df["id_produto"] != df["id_pai"])]   # 100% (similares) também: definem quem é PAI
     df = df.astype({"id_produto": "int64", "id_pai": "int64"})
-    return df.drop_duplicates("id_produto", keep="last").reset_index(drop=True)
+    if df.empty and linhas.empty:
+        raise ErroProporcao("Nenhuma linha válida: preencha ID_PRODUTO com ID_PAI e Proporcao, ou com LINHA.")
+    out = df.drop_duplicates("id_produto", keep="last").reset_index(drop=True)
+    out.attrs["linhas"] = linhas.reset_index(drop=True)
+    return out
 
 
 def salvar(df: pd.DataFrame, progresso=None) -> dict:
@@ -64,6 +74,13 @@ def salvar(df: pd.DataFrame, progresso=None) -> dict:
     # inclusive dos produtos que ainda não existem na dim_produto.
     # Um envio SOMA à base: o produto enviado substitui a relação que já existia; o que não veio continua.
     import gzip as _gz
+    linhas = df.attrs.get("linhas")
+    gravadas_linha = 0
+    if linhas is not None and len(linhas):                  # Universo PP: linha do produto na dim_produto
+        from core import universo_pp as up
+        gravadas_linha = up.gravar_linhas([{"id_produto": int(a), "linha": str(b)} for a, b in zip(linhas["id_produto"], linhas["linha"])])
+    if df.empty:
+        return {"salvas": 0, "fora_da_dim": 0, "enviadas": 0, "substituidas": 0, "mantidas": 0, "total": 0, "linhas": gravadas_linha}
     novo = df[["id_produto", "id_pai", "proporcao"]].drop_duplicates("id_produto", keep="last")
     antes = _base_atual_completa()
     mantidos = antes[~antes["id_produto"].isin(novo["id_produto"])] if len(antes) else antes
@@ -98,7 +115,8 @@ def salvar(df: pd.DataFrame, progresso=None) -> dict:
                     progresso(n / len(registros))
     carregar.clear()
     return {"salvas": salvas, "fora_da_dim": max(0, len(novo) - salvas), "enviadas": int(len(novo)),
-            "substituidas": int(len(antes) - len(mantidos)) if len(antes) else 0, "mantidas": int(len(mantidos)), "total": int(len(completo))}
+            "substituidas": int(len(antes) - len(mantidos)) if len(antes) else 0, "mantidas": int(len(mantidos)), "total": int(len(completo)),
+            "linhas": gravadas_linha}
 
 
 def _base_atual_completa() -> pd.DataFrame:

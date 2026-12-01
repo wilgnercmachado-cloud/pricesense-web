@@ -1,7 +1,8 @@
-"""Formação do novo preço por usuário: formato (Mercado − 0,01 ou Curva de venda), percentuais por curva e delta seguro.
+"""Regra de Negócio (formação do novo preço): formato de acompanhamento (Mercado − 0,01 ou Curva de venda, com o % de
+cada curva), e delta seguro.
 
-Os parâmetros valem por estado inteiro ou por filiais de um estado (a filial tem prioridade sobre o estado).
-Administrador grava direto; os demais usuários enviam o pedido e o administrador aprova.
+Uma regra única para toda a equipe, por estado inteiro ou por filiais de um estado (a filial tem prioridade).
+Administrador grava direto; os demais enviam o pedido e o administrador aprova. Sem regra: Mercado − 0,01.
 """
 from __future__ import annotations
 
@@ -15,45 +16,50 @@ import streamlit as st
 from core import db
 
 TABELA = "parametros_preco"
+EQUIPE = "EQUIPE"                      # a regra é da equipe: gravada com este "usuário"
 PADRAO = {"curva_a": 100.0, "curva_b": 100.0, "curva_c": 100.0, "delta_acima": 25.0, "delta_abaixo": 15.0}
 CAMPOS = list(PADRAO)
+FORMATOS = {"mercado": "Mercado − 0,01", "curva": "Curva de venda"}
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar(usuario: str) -> pd.DataFrame:
+@st.cache_data(ttl=6 * 3600, show_spinner=False)     # muda só pelo site, que limpa o cache ao gravar
+def carregar(usuario: str = EQUIPE) -> pd.DataFrame:
     try:
-        d = db.sb().table(TABELA).select("*").eq("usuario", usuario).execute().data or []
+        d = db.sb().table(TABELA).select("*").eq("usuario", EQUIPE).execute().data or []
     except Exception:
         d = []
-    return pd.DataFrame(d, columns=["usuario", "estado", "filial", *CAMPOS, "atualizado_em", "atualizado_por"])
+    t = pd.DataFrame(d, columns=["usuario", "estado", "filial", "formato", *CAMPOS, "atualizado_em", "atualizado_por"])
+    t["formato"] = t["formato"].fillna("curva").replace("", "curva")     # regras antigas (sem formato) eram de curva
+    return t
 
 
 def salvar(usuario: str, estado: str, filiais: list[str], valores: dict, por: str) -> int:
     agora = dt.datetime.now(dt.timezone.utc).isoformat()
     alvos = filiais or [""]                                    # vazio = o estado inteiro
-    linhas = [{"usuario": usuario, "estado": estado, "filial": str(f), **{k: float(valores[k]) for k in CAMPOS},
-               "atualizado_em": agora, "atualizado_por": por} for f in alvos]
+    linhas = [{"usuario": EQUIPE, "estado": estado, "filial": str(f), "formato": valores.get("formato", "mercado"),
+               **{k: float(valores[k]) for k in CAMPOS}, "atualizado_em": agora, "atualizado_por": por} for f in alvos]
     db.sb().table(TABELA).upsert(linhas, on_conflict="usuario,estado,filial").execute()
     carregar.clear()
     return len(linhas)
 
 
 def remover(usuario: str, estado: str, filial: str) -> None:
-    db.sb().table(TABELA).delete().eq("usuario", usuario).eq("estado", estado).eq("filial", filial).execute()
+    db.sb().table(TABELA).delete().eq("usuario", EQUIPE).eq("estado", estado).eq("filial", filial).execute()
     carregar.clear()
 
 
 def pedir(usuario: str, estado: str, filiais: list[str], valores: dict) -> None:
     from core import aprovacoes as ap
     corpo = json.dumps({"usuario": usuario, "estado": estado, "filiais": filiais, "valores": valores}).encode()
-    resumo = {"estado": estado, "filiais": len(filiais) or "todas", **{k: valores[k] for k in CAMPOS}}
-    ap.enviar("parametros", usuario, f"Formação de preço {estado}", corpo, resumo)
+    resumo = {"estado": estado, "filiais": len(filiais) or "todas", "formato": FORMATOS.get(valores.get("formato"), ""),
+              **{k: valores[k] for k in CAMPOS}}
+    ap.enviar("parametros", usuario, f"Regra de Negócio {estado}", corpo, resumo)
 
 
 def aplicar_pedido(conteudo: bytes, admin: str) -> str:
     p = json.loads(conteudo)
     n = salvar(p["usuario"], p["estado"], p.get("filiais") or [], p["valores"], admin)
-    return f"{n} escopo(s) de {p['estado']} para {p['usuario']}"
+    return f"Regra de Negócio de {p['estado']} em {n} escopo(s), pedida por {p['usuario']}"
 
 
 def por_linha(b: pd.DataFrame, params: pd.DataFrame) -> dict:
@@ -73,6 +79,7 @@ def por_linha(b: pd.DataFrame, params: pd.DataFrame) -> dict:
                 if not m.any():
                     continue
                 pct = np.where(curva == "A", r["curva_a"], np.where(curva == "B", r["curva_b"], r["curva_c"]))
-                cp[m] = pct[m]; dla[m] = float(r["delta_acima"]); dlb[m] = float(r["delta_abaixo"])
+                cp[m] = pct[m] if str(r.get("formato") or "curva") == "curva" else np.nan     # Mercado − 0,01: sem %
+                dla[m] = float(r["delta_acima"]); dlb[m] = float(r["delta_abaixo"])
     r2 = lambda a: [round(float(x), 2) if x == x else None for x in a]
     return {"cp": r2(cp), "dla": r2(dla), "dlb": r2(dlb)}
