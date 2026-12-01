@@ -18,7 +18,7 @@ def _rerun_fragmento() -> None:
 
 _FAVICON = Path(__file__).resolve().parent / "assets" / "favicon.png"
 st.set_page_config(page_title="PriceSense", page_icon=str(_FAVICON) if _FAVICON.exists() else ":material/sell:",
-                   layout="wide", initial_sidebar_state="collapsed")
+                   layout="wide", initial_sidebar_state="expanded")
 
 from core import trafego
 from core import auth, db, presenca, state  # noqa: E402
@@ -116,7 +116,7 @@ navegacao[state.primeiro_nome()] = conta
 # A página de login continua registrada (oculta) para que /entrar redirecione após o login.
 conta.append(st.Page(login.render, title="Entrar", url_path="entrar", visibility="hidden"))
 
-pagina = st.navigation(navegacao, position="top")
+pagina = st.navigation(navegacao, position="sidebar", expanded=True)
 
 # Botão de tema fixo no canto superior direito + menus que abrem ao passar o mouse.
 with st.container(key="ps_tema"):

@@ -341,3 +341,14 @@ varejo. Sem custo na base, a margem não é medida. O histórico (gráfico) e a 
 - Entrada (`views/login.py`): painel escuro da marca à esquerda (luz em movimento lento, quadro de mercado ilustrativo)
   e formulário à direita; sem o zoom de 90% nessa tela.
 
+## Menu lateral, críticos, PDV no gráfico e dimensão de produtos (01/12/2026)
+- Menu na lateral esquerda (`st.navigation(position="sidebar")`, estilo em `theme._css_lateral`): botão de encolher para
+  só ícones (escolha guardada no navegador, `html.ps-rail`). O logo fica no menu; as páginas começam mais acima.
+- Gráfico de concorrência da PriceMetrics: linha fina do nosso PDV no dia da pesquisa; losango âmbar quando a origem do
+  preço do dia não é regular; a dica mostra o PDV, a origem e a diferença para o menor preço do mercado.
+- Críticos (`core/critico.py`): por produto e estado, % dos dias em que o nosso PDV de varejo ficou acima do menor preço
+  válido do mercado (tipos regular/promoção/ponto extra, margem de mercado entre −40% e +60%, atacado não maior que o
+  varejo). 30% ou mais = selo ⚠ ao lado do produto e filtro "Críticos". Menos de 5 dias com as duas pontas: sem sinal.
+- Administração > "Dimensão de produtos" (`core/dim_produto.py`, bloco 20): importa CSV/Excel para a dim_produto pela
+  função importar_dim_produto (atualiza o que vier preenchido, inclui os novos, não apaga nada).
+
