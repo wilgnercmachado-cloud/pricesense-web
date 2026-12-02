@@ -106,26 +106,70 @@ def salvar(df: pd.DataFrame, enviado_por: str, aprovado_por: str) -> dict:
     return {"linhas": len(regs), "ate": ate}
 
 
+_COLUNAS = ["filial", "produto", "varejo", "importado_em", "vigencia_ate", "lote", "programado_em"]
+_ULTIMA_LEITURA: dict = {}                      # última leitura completa (para uma falha de rede não zerar os targets)
+
+
+def _sem_coluna(exc: Exception) -> bool:
+    """O erro é de coluna inexistente (bloco 22 não rodado)? Só nesse caso lê sem programado_em."""
+    t = str(exc).lower()
+    return "programado_em" in t or "42703" in t
+
+
+def _ler_tudo(cols: str, hoje: str) -> list[dict]:
+    """Lê todas as páginas, cada uma com até 3 tentativas, e confere o total com a contagem do banco."""
+    import time
+    for _ in range(3):
+        linhas, pagina, total = [], 0, None
+        while True:
+            for tent in range(3):
+                try:
+                    q = db.sb().table(TABELA).select(cols, count="exact" if pagina == 0 else None)
+                    r = (q.gte("vigencia_ate", hoje).order("filial").order("produto")
+                         .range(pagina * 1000, pagina * 1000 + 999).execute())
+                    break
+                except Exception as exc:
+                    if _sem_coluna(exc) or tent == 2:
+                        raise
+                    time.sleep(0.6 * (tent + 1))
+            if pagina == 0:
+                total = r.count
+            d = r.data or []
+            linhas += d
+            if len(d) < 1000:
+                break
+            pagina += 1
+        if total is None or len(linhas) == total:
+            return linhas
+        time.sleep(0.5)                          # a tabela mudou no meio da leitura: lê de novo
+    raise RuntimeError("leitura incompleta dos targets")
+
+
 @st.cache_data(ttl=6 * 3600, show_spinner=False)          # relida quando a assinatura (versao) muda
+def _vigentes_banco(hoje: str) -> pd.DataFrame:
+    """Targets dentro da vigência. Uma falha de leitura levanta erro e NÃO fica guardada no cache (antes, uma falha
+    trocava para a leitura sem programado_em e todos os targets voltavam a aparecer como pendentes por até 6 horas)."""
+    try:
+        linhas = _ler_tudo(", ".join(_COLUNAS), hoje)
+    except Exception as exc:
+        if not _sem_coluna(exc):
+            raise
+        linhas = _ler_tudo(", ".join(_COLUNAS[:-1]), hoje)                # sem o bloco 22: tudo pendente
+    return pd.DataFrame(linhas, columns=_COLUNAS)
+
+
 def vigentes() -> pd.DataFrame:
     """Targets dentro da vigência (até a data, inclusive)."""
     hoje = dt.datetime.now(FUSO).date().isoformat()
-    colunas = ["filial", "produto", "varejo", "importado_em", "vigencia_ate", "lote", "programado_em"]
-    for cols in (", ".join(colunas), ", ".join(colunas[:-1])):      # sem o bloco 22, lê sem a coluna programado_em
-        linhas, pagina = [], 0
-        try:
-            while True:
-                r = (db.sb().table(TABELA).select(cols)
-                     .gte("vigencia_ate", hoje).order("filial").order("produto").range(pagina * 1000, pagina * 1000 + 999).execute())
-                d = r.data or []
-                linhas += d
-                if len(d) < 1000:
-                    break
-                pagina += 1
-            return pd.DataFrame(linhas, columns=colunas)
-        except Exception:
-            continue
-    return pd.DataFrame(columns=colunas)
+    try:
+        t = _vigentes_banco(hoje)
+        _ULTIMA_LEITURA["t"] = t
+        return t
+    except Exception:
+        return _ULTIMA_LEITURA.get("t", pd.DataFrame(columns=_COLUNAS))
+
+
+vigentes.clear = _vigentes_banco.clear
 
 
 def versao() -> str:
