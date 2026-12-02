@@ -24,7 +24,7 @@ _DICIONARIOS = {"F": "Filial", "C": "Classificação", "B": "Comprador", "D": "D
 _BLOQUEIO = re.compile(r"VENCIMENTO|ENCARTE|MIDIA")
 
 
-VERSAO = "2026-12-02"   # 02/12: vencedor com coletas de outras filiais do mesmo concorrente   # muda quando o formato lido muda: invalida a base guardada em cache no servidor
+VERSAO = "2026-12-02b"   # 02/12: vencedor com coletas de outras filiais do mesmo concorrente; recorte = 3 últimos dias do arquivo   # muda quando o formato lido muda: invalida a base guardada em cache no servidor
 
 
 class ErroLeitura(ValueError):
