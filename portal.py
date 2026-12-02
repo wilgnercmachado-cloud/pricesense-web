@@ -26,6 +26,15 @@ from ui import components as ui  # noqa: E402
 from ui import theme  # noqa: E402
 from views import admin, biblioteca, home, login, margem, perfil, pesquisa, preco_bot, promo, publicar, regular  # noqa: E402
 
+# As telas HTML são copiadas para uma pasta temporária quando o módulo da tela é importado. Se o HTML chegava ao GitHub
+# depois do .py (envios separados), a cópia ficava velha até reiniciar o app (foi o que escondeu o botão Filtros em
+# 02/12/2026). Conferir a cada execução custa só uma consulta à data do arquivo.
+for _copia in (ui.pasta_telas, ui.pasta_inicio, ui.pasta_mercado):
+    try:
+        _copia()
+    except Exception:
+        pass
+
 ASSETS = Path(__file__).resolve().parent / "assets"
 
 state.init_state()
