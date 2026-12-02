@@ -381,8 +381,13 @@ body.fs #app{padding:10px}
 .ib.gr.lab{background:var(--surface);color:var(--up);border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
 .ib.gr.lab:hover{background:var(--up-soft);color:var(--up);border-color:var(--up);box-shadow:none}
 .dgrp .badge{top:-3px;right:-3px}
-@media (max-width:1480px){.ib.lab:not(.filtro) .lb{display:none}.ib.lab:not(.filtro){width:38px;padding:0;justify-content:center}}
+@media (max-width:1240px){.ib.lab:not(.filtro) .lb{display:none}.ib.lab:not(.filtro){width:38px;padding:0;justify-content:center}}
 .ib.lab.filtro{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.tgcard{max-width:560px}
+.tgres{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.tgres span{display:block;font-size:11px;color:var(--muted)}
+.tgres b{font-size:12.5px;font-weight:600}
+.chip.tgp{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 40%,var(--line));background:var(--primary-soft)}
 .ib.lab.filtro:hover{border-color:var(--primary);color:var(--primary);box-shadow:none}
 .ib.lab.filtro .lb{font-variant-numeric:tabular-nums}
 @media (max-width:1080px){.topo{flex-wrap:wrap}.dock{flex-wrap:wrap;gap:6px}}
@@ -437,11 +442,33 @@ body.foco .placar{display:none}
 .chip.solo{height:31px;border-radius:10px;flex:none}
 .tools .cnt{flex:none;white-space:nowrap}
 @media (max-width:1560px){.fcap{display:none}.tools{gap:10px}.tools input[type=search]{width:210px}}
+/* ---- barra da mesa v6 (02/12/2026): botões maiores, com nome; arredondamento, piso e Universo PP foram para a gaveta ---- */
+.dock{gap:6px;flex-wrap:nowrap}
+.dock .ib.lab{height:40px;padding:0 14px 0 12px;gap:8px;font:600 13px 'Geist',sans-serif;border-radius:12px}
+.dock .ib.lab svg{width:17px;height:17px}
+.dock .ib.lab.sec{background:var(--surface-solid);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.dock .ib.lab.sec svg{color:var(--muted)}
+.dock .ib.lab.sec:hover{border-color:var(--primary);color:var(--primary);transform:translateY(-1px)}
+.dock .ib.lab.sec:hover svg{color:var(--primary)}
+.dock .ib.lab.sec.on{background:var(--primary-soft);border-color:color-mix(in srgb,var(--primary) 40%,var(--line));color:var(--primary)}
+.dock .ib.sq{width:40px;height:40px;border-radius:12px;background:var(--surface-solid);border:1px solid var(--line);color:var(--muted);box-shadow:none}
+.dock .ib.sq svg{width:17px;height:17px}
+.dock .ib.sq:hover{border-color:var(--primary);color:var(--primary);transform:translateY(-1px)}
+.dsep{width:1px;height:24px;background:var(--line);margin:0 4px;flex:none}
+.dock .ib .badge{top:-5px;right:-5px}
+.topo{min-height:50px}
+/* telas menores: os botões secundários ficam só com o ícone (40 px), os principais mantêm o nome */
+@media (max-width:1820px){.dock .ib.lab.sec .lb{display:none}.dock .ib.lab.sec{width:40px;padding:0;justify-content:center}}
+@media (max-width:1240px){.dock .ib.lab:not(.filtro) .lb{display:none}.dock .ib.lab:not(.filtro){width:40px;padding:0;justify-content:center}.dsep{margin:0 1px}}
 </style>
 <style>
-.crit{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;height:18px;border-radius:6px;vertical-align:1px;
-  font:600 10.5px 'Geist Mono',monospace;color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
-.crit svg{width:11px;height:11px}
+/* cenário de dias acima do mercado: aceitável (verde), atenção (âmbar), crítico (vermelho) */
+.crit,.crit-aten,.crit-ok{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;height:18px;border-radius:6px;vertical-align:1px;
+  font:600 10.5px 'Geist Mono',monospace}
+.crit{color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
+.crit-aten{color:var(--amber);background:color-mix(in srgb,var(--amber) 15%,transparent)}
+.crit-ok{color:var(--up);background:color-mix(in srgb,var(--up) 13%,transparent)}
+.crit svg,.crit-aten svg,.crit-ok svg{width:11px;height:11px}
 </style>
 <style id="css-bot" media="not all">
 #bTudo.alerta{border-color:var(--down) !important;color:var(--down) !important;background:color-mix(in srgb,var(--down) 10%,transparent) !important}
@@ -1736,7 +1763,7 @@ body.foco .kpis,body.foco .linha2{display:grid}
 </head><body><div id="root"></div>
 <script>
 const APP_PRICE = (() => {
-const MARCACAO = "<div id=\"app\">\n  <header class=\"topo\">\n    <div class=\"marca\"><h1 id=\"titulo\"></h1><small id=\"escopo\"></small></div>\n    <nav class=\"dock\" id=\"dock\" aria-label=\"A\u00e7\u00f5es da mesa\">\n      <button class=\"ib lab filtro\" id=\"bFiltro\" data-tip=\"Filtros e ajustes: vis\u00e3o, filtros, Regra de Neg\u00f3cio, uploads e Universo PP\" data-ic=\"filtro\"><span class=\"lb\">Filtros</span></button>\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bRegras\" data-tip=\"Regra de Neg\u00f3cio: formato de acompanhamento por estado ou filial\" data-ic=\"regra\"></button>\n        <button class=\"ib\" id=\"bPP\" data-tip=\"Universo PP (Primeiro Pre\u00e7o): Low Price por categoria, linha e unidade\" data-ic=\"pp\"></button>\n        <button class=\"ib\" id=\"bRnd\" data-tip=\"Regra de arredondamento\" data-ic=\"rnd\"></button>\n        <button class=\"ib\" id=\"bPiso\" data-tip=\"Piso de margem por estado\" data-ic=\"piso\"></button>\n        <button class=\"ib\" id=\"bCols\" data-tip=\"Colunas e vis\u00e3o salva no seu perfil\" data-ic=\"cols\"></button>\n      </div>\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bProp\" data-tip=\"Importa\u00e7\u00e3o de proporcionais (filhos do produto PAI)\" data-ic=\"prop\"></button>\n        <button class=\"ib\" id=\"bBkp\" data-tip=\"Backup: a precifica\u00e7\u00e3o dos \u00faltimos 3 dias, como estava antes de importar\" data-ic=\"bkp\"></button>\n        <button class=\"ib\" id=\"bSugAll\" data-tip=\"Aceitar todas as sugest\u00f5es do comprador (itens filtrados)\" data-ic=\"send\"></button>\n        <button class=\"ib\" id=\"bXlsA\" data-tip=\"Exportar a an\u00e1lise da grade para Excel\" data-ic=\"xls\"></button>\n      </div>\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bReset\" data-tip=\"Voltar pre\u00e7os e aceites para a sugest\u00e3o do motor\" data-ic=\"undo\"></button>\n        <button class=\"ib\" id=\"bFoco\" data-tip=\"Modo foco em tela cheia\" data-ic=\"foco\"></button>\n        <button class=\"ib\" id=\"bTema\" data-tip=\"Alternar tema claro ou escuro\" data-ic=\"tema\"></button>\n      </div>\n      <div class=\"dpri\">\n        <button class=\"ib lab robo\" id=\"bOpt\" data-tip=\"Optimus: an\u00e1lise inteligente dos itens filtrados\" data-ic=\"robo\"><span class=\"lb\">Optimus</span></button>\n        <button class=\"ib lab gr\" id=\"bAll\" data-tip=\"Aceitar todos os itens filtrados que est\u00e3o fora da regra de corte\" data-ic=\"check\"><span class=\"lb\">Aceitar filtrados</span></button>\n        <button class=\"ib lab pri\" id=\"bExp\" data-tip=\"Importa\u00e7\u00e3o (layout PRICE do Pre\u00e7o Bot)\" data-ic=\"up\"><span class=\"lb\">Importa\u00e7\u00e3o</span></button>\n      </div>\n    </nav>\n  </header>\n  <section class=\"placar\" id=\"kpis\" aria-label=\"Resultado dos pre\u00e7os aceitos\"></section>\n  <div class=\"linha2\">\n    <div class=\"glass histc\">\n      <div class=\"hhead\"><span class=\"htit\">Concorr\u00eancia <small id=\"histSub\"></small></span><div class=\"hchips\" id=\"hChips\"></div>\n        <span class=\"hseg\" id=\"hSeg\"><button data-hm=\"v\" class=\"on\">Varejo</button><button data-hm=\"a\">Atacado</button></span></div>\n      <div id=\"hist\"></div>\n    </div>\n    <div class=\"glass resumo\" id=\"resumo\"></div>\n  </div>\n  <div class=\"gridbox glass\">\n    <div class=\"tools\">\n      <input type=\"search\" id=\"q\" placeholder=\"Buscar produto, filial ou concorrente\">\n      <div class=\"fgrp\"><span class=\"fcap\">Regra aplicada</span><div class=\"fseg\">\n        <button class=\"chip\" data-rg=\"4\" data-ic=\"obj\" data-tip=\"Itens sem pesquisa que foram para a margem objetiva\">Objetiva</button>\n        <button class=\"chip\" data-rg=\"3\" data-ic=\"piso\" data-tip=\"Itens que pararam na margem m\u00ednima\">M\u00ednima</button>\n        <button class=\"chip\" data-rg=\"2\" data-ic=\"teto\" data-tip=\"Itens que pararam na margem m\u00e1xima\">M\u00e1xima</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Novo pre\u00e7o</span><div class=\"fseg\">\n        <button class=\"chip\" data-fx=\"neg\" data-ic=\"tdDn\" data-tip=\"Novo varejo abaixo do custo\">Negativos</button>\n        <button class=\"chip\" data-fx=\"pos\" data-ic=\"tdUp\" data-tip=\"Novo varejo acima do custo\">Positivos</button>\n        <button class=\"chip\" data-fx=\"ipf\" data-ic=\"alerta\" data-tip=\"IP novo acima de 100,9%: mais caro que o mercado\">IP fora</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Sinais</span><div class=\"fseg\">\n        <button class=\"chip\" id=\"chSug\" data-fx=\"sug\" data-ic=\"send\" data-tip=\"Itens com sugest\u00e3o do comprador pendente hoje\">Sugest\u00e3o <em>0</em></button>\n        <button class=\"chip\" id=\"chBlk\" data-fx=\"blk\" data-ic=\"lock\" data-tip=\"Itens com BLOCK do comercial\">Block <em>0</em></button>\n        <button class=\"chip\" id=\"chCrit\" data-fx=\"crit\" data-ic=\"crit\" data-tip=\"Cr\u00edticos: nosso PDV ficou acima do menor pre\u00e7o dos concorrentes da filial em 30% ou mais dos dias de pesquisa\">Cr\u00edticos <em>0</em></button>\n        <button class=\"chip\" id=\"chAce\" data-fx=\"ace\" data-ic=\"check\" data-tip=\"S\u00f3 os pre\u00e7os com aceite: o que vai para a importa\u00e7\u00e3o\">Aceitos <em>0</em></button>\n        <button class=\"chip\" id=\"chOpt\" data-fx=\"opt\" data-ic=\"robo\" data-tip=\"S\u00f3 os itens ajustados pelo Optimus\" style=\"display:none\">Optimus <em>0</em></button></div></div>\n      <button class=\"chip solo\" id=\"chCasc\" data-ic=\"layers\" data-tip=\"Ver por produto, com as filiais dentro (cascata)\">Por produto</button>\n      <span class=\"cnt\" id=\"cnt\"></span>\n    </div>\n    <div id=\"scroll\" tabindex=\"0\"><div class=\"hdr\" id=\"hdr\"></div><div id=\"body\"></div></div>\n  </div>\n</div>\n<div class=\"pop glass\" id=\"pRegras\"></div>\n<div class=\"pop glass larga\" id=\"pCols\"></div>\n<div class=\"pop glass\" id=\"pRnd\"></div>\n<div class=\"pop glass\" id=\"pPiso\"></div>\n<div class=\"pop glass\" id=\"pExp\"></div>\n<div class=\"pop glass\" id=\"pProp\"></div>\n<div class=\"pop glass larga\" id=\"pOpt\"></div>\n<div class=\"pop glass larga\" id=\"pBkp\"></div>\n<div class=\"modal\" id=\"modal\"></div>\n<div id=\"tip\"></div><div class=\"toast\" id=\"toast\"></div>\n";
+const MARCACAO = "<div id=\"app\">\n  <header class=\"topo\">\n    <div class=\"marca\"><h1 id=\"titulo\"></h1><small id=\"escopo\"></small></div>\n    <nav class=\"dock\" id=\"dock\" aria-label=\"A\u00e7\u00f5es da mesa\">\n      <button class=\"ib lab filtro\" id=\"bFiltro\" data-tip=\"Filtros e ajustes: vis\u00e3o, filtros, Regra de Neg\u00f3cio, arredondamento, piso de margem, Universo PP e uploads\" data-ic=\"filtro\"><span class=\"lb\">Filtros</span></button>\n      <button class=\"ib lab sec\" id=\"bCols\" data-tip=\"Colunas e vis\u00e3o salva no seu perfil\" data-ic=\"cols\"><span class=\"lb\">Colunas e vis\u00e3o</span></button>\n      <button class=\"ib lab sec\" id=\"bBkp\" data-tip=\"Backup: a precifica\u00e7\u00e3o dos \u00faltimos 3 dias, como estava antes de importar\" data-ic=\"bkp\"><span class=\"lb\">Backup</span></button>\n      <button class=\"ib lab sec\" id=\"bFoco\" data-tip=\"Modo foco: a mesa ocupa a tela inteira (os filtros continuam abrindo)\" data-ic=\"foco\"><span class=\"lb\">Modo foco</span></button>\n      <span class=\"dsep\" aria-hidden=\"true\"></span>\n      <button class=\"ib lab robo\" id=\"bOpt\" data-tip=\"Optimus: an\u00e1lise inteligente dos itens filtrados\" data-ic=\"robo\"><span class=\"lb\">Optimus</span></button>\n      <button class=\"ib lab gr\" id=\"bAll\" data-tip=\"Aprovar: aceitar todos os itens filtrados que est\u00e3o fora da regra de corte\" data-ic=\"check\"><span class=\"lb\">Aprovar</span></button>\n      <button class=\"ib lab sec\" id=\"bSugAll\" data-tip=\"Aceitar todas as sugest\u00f5es do comprador (itens filtrados)\" data-ic=\"send\"><span class=\"lb\">Sugest\u00e3o comprador</span></button>\n      <span class=\"dsep\" aria-hidden=\"true\"></span>\n      <button class=\"ib lab pri\" id=\"bExp\" data-tip=\"Importa\u00e7\u00e3o (layout PRICE do Pre\u00e7o Bot)\" data-ic=\"up\"><span class=\"lb\">Importa\u00e7\u00e3o</span></button>\n      <button class=\"ib lab sec\" id=\"bProp\" data-tip=\"Importa\u00e7\u00e3o de proporcionais (filhos do produto PAI)\" data-ic=\"prop\"><span class=\"lb\">Importa\u00e7\u00e3o proporcionais</span></button>\n      <span class=\"dsep\" aria-hidden=\"true\"></span>\n      <button class=\"ib sq\" id=\"bReset\" data-tip=\"Voltar pre\u00e7os e aceites para a sugest\u00e3o do motor\" data-ic=\"undo\"></button>\n      <button class=\"ib sq\" id=\"bXlsA\" data-tip=\"Exportar a an\u00e1lise da grade para Excel\" data-ic=\"xls\"></button>\n      <div hidden>\n        <button class=\"ib\" id=\"bRegras\" data-ic=\"regra\"></button><button class=\"ib\" id=\"bPP\" data-ic=\"pp\"></button>\n        <button class=\"ib\" id=\"bRnd\" data-ic=\"rnd\"></button><button class=\"ib\" id=\"bPiso\" data-ic=\"piso\"></button><button class=\"ib\" id=\"bTema\" data-ic=\"tema\"></button>\n      </div>\n    </nav>\n  </header>\n  <section class=\"placar\" id=\"kpis\" aria-label=\"Resultado dos pre\u00e7os aceitos\"></section>\n  <div class=\"linha2\">\n    <div class=\"glass histc\">\n      <div class=\"hhead\"><span class=\"htit\">Concorr\u00eancia <small id=\"histSub\"></small></span><div class=\"hchips\" id=\"hChips\"></div>\n        <span class=\"hseg\" id=\"hSeg\"><button data-hm=\"v\" class=\"on\">Varejo</button><button data-hm=\"a\">Atacado</button></span></div>\n      <div id=\"hist\"></div>\n    </div>\n    <div class=\"glass resumo\" id=\"resumo\"></div>\n  </div>\n  <div class=\"gridbox glass\">\n    <div class=\"tools\">\n      <input type=\"search\" id=\"q\" placeholder=\"Buscar produto, filial ou concorrente\">\n      <div class=\"fgrp\"><span class=\"fcap\">Regra aplicada</span><div class=\"fseg\">\n        <button class=\"chip\" data-rg=\"4\" data-ic=\"obj\" data-tip=\"Itens sem pesquisa que foram para a margem objetiva\">Objetiva</button>\n        <button class=\"chip\" data-rg=\"3\" data-ic=\"piso\" data-tip=\"Itens que pararam na margem m\u00ednima\">M\u00ednima</button>\n        <button class=\"chip\" data-rg=\"2\" data-ic=\"teto\" data-tip=\"Itens que pararam na margem m\u00e1xima\">M\u00e1xima</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Novo pre\u00e7o</span><div class=\"fseg\">\n        <button class=\"chip\" data-fx=\"neg\" data-ic=\"tdDn\" data-tip=\"Novo varejo abaixo do custo\">Negativos</button>\n        <button class=\"chip\" data-fx=\"pos\" data-ic=\"tdUp\" data-tip=\"Novo varejo acima do custo\">Positivos</button>\n        <button class=\"chip\" data-fx=\"ipf\" data-ic=\"alerta\" data-tip=\"IP novo acima de 100,9%: mais caro que o mercado\">IP fora</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Sinais</span><div class=\"fseg\">\n        <button class=\"chip\" id=\"chSug\" data-fx=\"sug\" data-ic=\"send\" data-tip=\"Itens com sugest\u00e3o do comprador pendente hoje\">Sugest\u00e3o <em>0</em></button>\n        <button class=\"chip\" id=\"chBlk\" data-fx=\"blk\" data-ic=\"lock\" data-tip=\"Itens com BLOCK do comercial\">Block <em>0</em></button>\n        <button class=\"chip\" id=\"chAten\" data-fx=\"aten\" data-ic=\"alerta\" data-tip=\"Cen\u00e1rio de aten\u00e7\u00e3o: nosso PDV ficou acima do menor pre\u00e7o dos concorrentes da filial em 11% a 30% dos dias de pesquisa\">Aten\u00e7\u00e3o <em>0</em></button>\n        <button class=\"chip\" id=\"chCrit\" data-fx=\"crit\" data-ic=\"crit\" data-tip=\"Cen\u00e1rio cr\u00edtico: nosso PDV ficou acima do menor pre\u00e7o dos concorrentes da filial em mais de 30% dos dias de pesquisa\">Cr\u00edticos <em>0</em></button>\n        <button class=\"chip\" id=\"chAce\" data-fx=\"ace\" data-ic=\"check\" data-tip=\"S\u00f3 os pre\u00e7os com aceite: o que vai para a importa\u00e7\u00e3o\">Aceitos <em>0</em></button>\n        <button class=\"chip\" id=\"chOpt\" data-fx=\"opt\" data-ic=\"robo\" data-tip=\"S\u00f3 os itens ajustados pelo Optimus\" style=\"display:none\">Optimus <em>0</em></button></div></div>\n      <button class=\"chip solo tgp\" id=\"chTgt\" data-ic=\"tgt\" data-tip=\"Pre\u00e7o target aprovado e ainda n\u00e3o programado no sistema: clique para baixar o arquivo de programa\u00e7\u00e3o\" style=\"display:none\">Target pendente <em>0</em></button>\n      <button class=\"chip solo\" id=\"chCasc\" data-ic=\"layers\" data-tip=\"Ver por produto, com as filiais dentro (cascata)\">Por produto</button>\n      <span class=\"cnt\" id=\"cnt\"></span>\n    </div>\n    <div id=\"scroll\" tabindex=\"0\"><div class=\"hdr\" id=\"hdr\"></div><div id=\"body\"></div></div>\n  </div>\n</div>\n<div class=\"pop glass\" id=\"pRegras\"></div>\n<div class=\"pop glass larga\" id=\"pCols\"></div>\n<div class=\"pop glass\" id=\"pRnd\"></div>\n<div class=\"pop glass\" id=\"pPiso\"></div>\n<div class=\"pop glass\" id=\"pExp\"></div>\n<div class=\"pop glass\" id=\"pProp\"></div>\n<div class=\"pop glass larga\" id=\"pOpt\"></div>\n<div class=\"pop glass larga\" id=\"pBkp\"></div>\n<div class=\"modal\" id=\"modal\"></div>\n<div id=\"tip\"></div><div class=\"toast\" id=\"toast\"></div>\n";
 /* ===================== protocolo de componente do Streamlit (sem biblioteca) ===================== */
 const ST = {
   send(type, extra){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, extra || {}), '*'); },
@@ -1756,7 +1783,8 @@ async function montar(A){
   const medirAltura = () => { try { const fe = window.frameElement, pw = window.parent; const main = pw.document.querySelector('[data-testid="stMain"]');
       const z = (fe.offsetHeight ? fe.getBoundingClientRect().height / fe.offsetHeight : 1) || 1;      // zoom do site (abre em 80%)
       const topo = fe.getBoundingClientRect().top + (main ? main.scrollTop * z : 0); return Math.max(560, Math.round((pw.innerHeight - topo - 10) / z)); } catch (e) { return A.altura || 1200; } };
-  const ajustarAltura = () => { if (document.fullscreenElement) return; ALT = medirAltura(); document.getElementById('root').style.height = ALT + 'px'; ST.altura(ALT); };
+  const ajustarAltura = () => { if (document.fullscreenElement) return;
+    try { if (window.parent.document.documentElement.classList.contains('ps-foco-mesa')) return; } catch (e) {} ALT = medirAltura(); document.getElementById('root').style.height = ALT + 'px'; ST.altura(ALT); };
   ajustarAltura(); [500, 1500, 3500].forEach(t => setTimeout(ajustarAltura, t)); try { on(window.parent, 'resize', () => { ajustarAltura(); }); } catch (e) {}
   document.getElementById('root').innerHTML = MARCACAO;
   const bin = atob(A.dados), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -1787,6 +1815,7 @@ document.querySelectorAll('[data-ic2]').forEach(h => h.insertAdjacentHTML('after
     tpReg: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/>', tpPro: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0Z"/><path d="M8 8h.01M15 9l-6 6"/>',
     tpExt: '<path d="M12 3v18M3 12h18"/><rect x="5" y="5" width="14" height="14" rx="3"/>', seta_b: '<path d="m6 9 6 6 6-6"/>', grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>' });
   P_.filtro = '<path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/>';
+  if (!P_.tgt) P_.tgt = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>';
   document.querySelectorAll('[data-ic]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic)); });
   $('titulo').innerHTML = `<span class="logo">${ic('mesa', '#fff')}</span>Price<span>Metrics</span>`;
   const tip = $('tip');
@@ -1953,7 +1982,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
        já programado no PDV (preço = target com tipo PROMOCAO COMERCIAL ou APP): sem recomendação até acabar a vigência */
     if (tgt != null && !tgf && !OV.has(i)) {
       const tpp = String(D.tipos[D.ti[i]] || '').toUpperCase().trim();
-      const programado = Math.abs(D.vm[i] - tgt) < 0.005 && (/^(11\b|10\b)/.test(tpp) || tpp.includes('PROMOCAO COMERCIAL') || tpp === 'APP' || tpp.endsWith(' APP'));
+      const programado = (D.tgp && D.tgp[i]) || (Math.abs(D.vm[i] - tgt) < 0.005 && (/^(11\b|10\b)/.test(tpp) || tpp.includes('PROMOCAO COMERCIAL') || tpp === 'APP' || tpp.endsWith(' APP')));
       if (programado) { nv = D.vm[i]; na = D.am[i] > 0 ? Math.min(D.am[i], nv) : nv; rg = 8; }
       else { nv = tgt; na = OVA.has(i) ? OVA.get(i) : Math.min(nv, piso15(roundAtacado(nv * red, nv), nv)); rg = 9; }
     }
@@ -2025,7 +2054,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const optInfo = i => { const o = OPT.get(i); return typeof o === 'string' ? { m: o } : (o || {}); };
   const daSug = i => SUGI[i] && SUGI[i].status === 'aceita' && OV.has(i) && Math.abs(OV.get(i) - (+SUGI[i].varejo)) < 0.005;
   const rotRegra = i => daSug(i) ? `Sugestão do comprador (${SUGI[i].usuario})`
-    : RG[i] === 8 ? `Target vigente até ${D.tga[i] || ''}: sem recomendação` : RG[i] === 9 ? `Programar target ${brl(D.tgt[i])} (oferta 11)`
+    : RG[i] === 8 ? `Target ${brl(D.tgt[i])} programado até ${D.tga[i] || ''}` : RG[i] === 9 ? `Target ${brl(D.tgt[i])}: pendente de programação`
     : RG[i] === 2 && D.tgt && D.tgt[i] != null && D.tgf[i] && Math.abs(MX[i] - D.tgt[i]) < 0.005 ? `Teto: preço target ${brl(D.tgt[i])}`
     : RG[i] === 6 ? 'Optimus: ' + (optInfo(i).m || 'ajustado') : RG[i] === 2 ? `Aplicado máxima ${nf1.format(UMAX[i])}%` : RG[i] === 3 ? (D.trava && D.trava[i] != null ? `Trava mínima ${nf1.format(UMIN[i])}%` : D.cesta[i] ? `Aplicado mínima cesta ${nf1.format(UMIN[i])}%` : `Aplicado mínima ${nf1.format(UMIN[i])}%`)
     : RG[i] === 4 ? `Aplicado objetiva ${nf1.format(UOBJ[i])}%` : RG[i] === 7 ? (isNaN(PCTL[i]) ? 'Moda − R$ 0,01 (fora do delta)' : `Moda × ${nf1.format(PCTL[i])}% (fora do delta)`)
@@ -2043,55 +2072,61 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const coleta = i => D.orig[i] ? 'moda do mercado (sem pesquisa direta)' : `${titulo_(curto(D.concs[D.ki[i]]).split(' - ')[0])}, ${D.datas[D.dti[i]] || 'sem data'}${D.tcol[i] ? ', ' + ['', 'regular', 'promoção', 'ponto extra'][D.tcol[i]] : ''}`;
   const resultado = i => `Resultado: varejo ${R$(NV[i])} (margem ${P1((NV[i] - D.cu[i]) / NV[i])}${D.vmk[i] > 0 ? ', IP ' + nf1.format(NV[i] / D.vmk[i] * 100) : ''}) e atacado ${R$(NA[i])}${NA[i] > 0 ? ' (desconto de ' + P1(1 - NA[i] / NV[i]) + ')' : ''}.`;
   const faixa = i => `Faixa permitida: mínimo ${R$(MN[i])} (${origemMin(i)}) até máximo ${R$(MX[i])} (margem máxima ${origemMax(i)}).`;
+  /* "por quê?": DIAGNÓSTICO do que levou ao novo preço (o analista já conhece as regras; aqui vai a análise do item) */
   function explicaRegra(i){
-    const L = [];
-    /* Universo PP: o item roda em outra regra (no lugar da Regra de Negócio da equipe) */
-    const ppr_ = D.ppr ? D.ppr[i] : 0, ppg_ = D.ppg ? D.ppg[i] : -1;
-    if (ppr_ > 0 && ppg_ >= 0) {
-      const gN = (D.ppn && D.ppn[ppg_]) || 'categoria + linha + unidade', lowN = (D.ppl && D.ppl[ppg_]) || '', esc_ = (D.ppe && D.ppe[ppg_]) || '';
-      L.push('UNIVERSO PP (PRIMEIRO PREÇO): ESTE ITEM RODA EM OUTRA REGRA',
-        `Grupo ${gN}, configuração ${esc_}. Nesse grupo vale o Universo PP, no lugar da Regra de Negócio da equipe.`);
-      if (ppr_ === 1) { const m = ppMenor(i);
-        L.push(`Este produto é o LOW PRICE do grupo: menor preço de mercado do grupo na filial${m > 0 ? ` (${R$(m)})` : ''} − 0,01.`
-          + (RG[i] === 10 ? '' : m > 0 ? '' : ' Sem preço de mercado no grupo nesta filial: segue a regra normal.')); }
-      else { const [mv_] = semPesq(i) ? [0] : modaItem(i), mo_ = mv_ > 0 ? mv_ : D.mo[i] > 0 ? D.mo[i] : 0;
-        L.push(`O Low Price do grupo é ${lowN || 'não definido (nenhum produto escolhido)'}; os demais produtos do grupo, como este, vão para a moda da filial${mo_ > 0 ? ` (${R$(mo_)})` : ''}.`
-          + (RG[i] === 11 ? '' : mo_ > 0 ? '' : ' Sem moda para este item: segue a regra normal.')); }
-      if (RG[i] === 10 || RG[i] === 11) L.push(faixa(i));
-      L.push('');
+    const L = [], v = D.vmk[i], semP = semPesq(i), nv = NV[i], var_ = D.vm[i] > 0 ? nv / D.vm[i] - 1 : NaN;
+    const tgt = D.tgt && D.tgt[i] != null ? D.tgt[i] : null, tgf = !!(D.tgf && D.tgf[i]), trv = D.trava && D.trava[i] != null;
+    const fechar = () => { L.push('', resultado(i)); return L.join('\n'); };
+    /* 1. manchete: o que acontece com o preço */
+    L.push('DIAGNÓSTICO', !isFinite(var_) ? `Novo varejo ${R$(nv)}.` : Math.abs(var_) < 0.0005 ? `Sem alteração: o varejo fica em ${R$(nv)}.`
+      : `${var_ > 0 ? 'Sobe' : 'Baixa'} ${P1(Math.abs(var_))}: de ${R$(D.vm[i])} para ${R$(nv)}.`);
+    /* 2. o que pesou na decisão */
+    L.push('', 'O QUE PESOU');
+    if (semP) L.push('• Mercado: sem pesquisa direta do concorrente nesta filial.');
+    else L.push(`• Mercado: ${coleta(i).startsWith('moda') ? 'moda do mercado' : 'menor preço'} ${R$(v)} (${coleta(i)}).`);
+    const a = RG[i] !== 6 && !semP ? analisar(i) : null;
+    if (a) {
+      if (a.tipo === 'encarte_ok') L.push(`• Pesquisa: suspeita de encarte descartada (${a.decisao}).`);
+      else if (a.tipo === 'encarte') L.push(`• Pesquisa: possível erro de tipo de coleta, o mesmo preço apareceu como ${a.enc.tipo.toLowerCase()} em ${a.enc.dia}${a.enc.outra ? ' em outra loja da mesma empresa (' + a.enc.outra + ')' : ''}. O Optimus trataria (botão direito para aplicar).`);
+      else if (a.moda != null) L.push(a.tipo === 'erro'
+        ? `• Pesquisa: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), fora do limite de ±${nf0.format(a.lim * 100)}%: possível erro de pesquisa; o Optimus usaria ${R$(a.alvo)}.`
+        : `• Pesquisa consistente: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), dentro do limite de ±${nf0.format(a.lim * 100)}%.`);
+      else L.push('• Pesquisa: sem moda confiável do concorrente para comparar.');
+      if (a.tipo === 'encarte' && a.ddeAlto) L.push('• ' + avisoDDE(i, a.nomeV, a.venc, a.persist));
     }
-    if (RG[i] === 9) L.push('PREÇO TARGET DO FORNECEDOR', `Este item tem preço target de ${R$(D.tgt[i])} (preço flat do fornecedor), válido até ${D.tga[i] || '–'}.`,
-      'Programe com o tipo de oferta 11 (comercial). O atacado sai do varejo com a base de redução padrão. Enquanto o target estiver programado no PDV, o item fica sem recomendação até acabar a vigência.');
-    if (RG[i] === 8) L.push('PREÇO TARGET VIGENTE', `O PDV já está no target de ${R$(D.tgt[i])} com tipo ${D.tipos[D.ti[i]] || ''}. Sem recomendação até ${D.tga[i] || '–'} (35 dias da importação).`);
-    if (D.tgt && D.tgt[i] != null && D.tgf[i]) L.push(`Preço target de ${R$(D.tgt[i])} (válido até ${D.tga[i] || '–'}) com a flag "pode seguir o mercado": o target é o preço máximo de varejo para o motor e o Optimus.`);
-    if (RG[i] === 0 && !isNaN(PCTL[i])) L.push(`CURVA DE VENDA: ${nf1.format(PCTL[i])}% DO MERCADO`, `Menor preço do mercado: ${R$(D.vmk[i])} (${coleta(i)}).`, `Novo varejo = ${R$(D.vmk[i])} × ${nf1.format(PCTL[i])}% = ${R$(D.vmk[i] * PCTL[i] / 100)}, arredondado sem passar desse alvo.`, faixa(i));
-    if (RG[i] === 7) { const [mv_] = modaItem(i), lim = (D.vmk[i] - CENT) < D.cu[i] ? DLB(i) : DLA(i);
-      L.push('PESQUISA FORA DO DELTA SEGURO: PREÇO PELA MODA', `O menor preço (${R$(D.vmk[i])}, ${coleta(i)}) está ${P1(D.vmk[i] / mv_ - 1)} da moda de ${R$(mv_)}; o limite é ±${nf1.format(lim * 100)}% (${(D.vmk[i] - CENT) < D.cu[i] ? 'abaixo' : 'acima'} do custo).`,
-        isNaN(PCTL[i]) ? `Novo varejo = moda ${R$(mv_)} − 0,01, arredondado.` : `Novo varejo = moda ${R$(mv_)} × ${nf1.format(PCTL[i])}% (curva de venda), arredondado.`, faixa(i)); }
-    if (RG[i] === 0 && isNaN(PCTL[i])) L.push('MERCADO − R$ 0,01', `Menor preço do mercado: ${R$(D.vmk[i])} (${coleta(i)}).`, `Novo varejo = ${R$(D.vmk[i])} − 0,01, arredondado pela regra ${REGRA_RND[RND].nome.toLowerCase()}.`, faixa(i));
-    if (RG[i] === 2) L.push('APLICADO MÁXIMA', `O mercado (${R$(D.vmk[i])}, ${coleta(i)}) está acima do preço máximo de ${R$(MX[i])}.`, `Varejo fica no máximo (margem ${origemMax(i)}); o atacado sai do máximo com a base de redução de ${nf1.format(D.merch[i] || 0)}%.`);
-    if (RG[i] === 3) L.push('APLICADO MÍNIMA', `Seguir o mercado (${R$(D.vmk[i])} − 0,01) deixaria a margem em ${P1((D.vmk[i] - CENT - D.cu[i]) / (D.vmk[i] - CENT))}, abaixo do mínimo.`, `O preço vai para o mínimo de ${R$(MN[i])} (${origemMin(i)}).`);
-    if (RG[i] === 3 && D.trava && D.trava[i] != null) L.push(`Trava mínima (acordo) de ${nf1.format(UMIN[i])}% para esta filial e produto: o atacado sai do varejo com a base de redução de ${nf1.format(D.merch[i] || 0)}%.`);
-    if (RG[i] === 4) L.push('APLICADO OBJETIVA', 'Item sem pesquisa direta do concorrente.', `Varejo pela margem objetiva de ${nf1.format(UOBJ[i])}% sobre o custo de ${R$(D.cu[i])}; atacado com a base de redução de ${nf1.format(D.merch[i] || 0)}%.`);
-    if (RG[i] === 5) L.push('AJUSTE MANUAL', `Preço definido na mesa. A sugestão do motor seria seguir o mercado de ${R$(D.vmk[i])}.`, faixa(i));
-    if (RG[i] !== 6 && !semPesq(i)) { const a = analisar(i);
-      if (a) { L.push('', 'DIAGNÓSTICO DA PESQUISA');
-        L.push(`Vencedor: ${a.nomeV} a ${R$(a.venc)}${a.tpV ? ' (' + a.tpV.toLowerCase() + ')' : ''}${a.diaV ? ' em ' + a.diaV : ''}.`);
-        if (a.tipo === 'encarte_ok') L.push(`Suspeita de encarte descartada: ${a.decisao}. Clique com o botão direito para aplicar.`);
-        if (a.tipo === 'encarte') L.push(`Possível erro de tipo de coleta: o mesmo preço foi coletado como ${a.enc.tipo.toLowerCase()} em ${a.enc.dia}${a.enc.outra ? ' em outra loja da mesma empresa (' + a.enc.outra + ')' : ''}. Veja o histórico; ${a.secFora ? `o secundário ${a.sec.nome} (${R$(a.sec.v)}) ${a.secFora}, então o Optimus usaria ${a.mm ? `a menor moda consistente da filial, ${a.mm.nome} a ${R$(a.mm.v)} − 0,01` : 'o preço objetivo'}` : `o Optimus usaria o concorrente secundário ${a.sec.nome} a ${R$(a.sec.v)} (${a.sec.tipo.toLowerCase()}, ${a.sec.dia}) − 0,01`}. Clique com o botão direito para aplicar.`);
-        if (a.tipo === 'encarte' && a.ddeAlto) L.push(avisoDDE(i, a.nomeV, a.venc, a.persist));
-        if (a.moda != null) {
-          L.push(`Comparado com a ${a.fonte}: ${R$(a.moda)}. Diferença de ${(a.delta > 0 ? '+' : '') + P1(a.delta)}; limite de ±${nf0.format(a.lim * 100)}% (vencedor ${a.abaixoCusto ? 'abaixo' : 'acima'} do custo).`);
-          L.push(a.tipo === 'erro' ? `Possível erro de pesquisa: o Optimus usaria ${R$(a.alvo)} (${a.decisao.replace('fora do limite: ', '')}). Clique com o botão direito para aplicar.` : 'Pesquisa consistente: o preço vencedor é confiável.');
-        } else L.push('Sem moda confiável do concorrente para comparar.'); } }
-    if (RG[i] === 6) { const o = optInfo(i);
+    { const c = cenario(i); if (c) L.push(`• Histórico: nosso PDV ficou acima do menor preço dos concorrentes da filial em ${D.cpct[i]}% dos ${D.cdias[i]} dias (${CEN_TXT[c][0].toLowerCase()}).`); }
+    if (D.dde && D.dde[i] != null && D.dde[i] > metaDDE(i)) L.push(`• Estoque: DDE de ${nf0.format(D.dde[i])} dias, acima da meta de cobertura de ${nf0.format(metaDDE(i))}.`);
+    if (tgt != null) L.push(tgf
+      ? `• Preço target do comprador: ${R$(tgt)} até ${D.tga[i] || '–'}, com a flag "pode seguir o mercado": é o teto do varejo; mercado menor é acompanhado.`
+      : `• Preço target do comprador: ${R$(tgt)} até ${D.tga[i] || '–'}, travado (sem a flag de seguir o mercado).`);
+    if (trv) L.push(`• Trava mínima (acordo): margem de ${nf1.format(UMIN[i])}% para esta filial e produto, preço mínimo ${R$(MN[i])}.`);
+    { const ppr_ = D.ppr ? D.ppr[i] : 0, g = D.ppg ? D.ppg[i] : -1;
+      if (ppr_ > 0 && g >= 0) L.push(`• Universo PP: grupo ${(D.ppn && D.ppn[g]) || 'categoria + linha + unidade'} (${(D.ppe && D.ppe[g]) || ''}); ${ppr_ === 1 ? 'este produto é o Low Price' : 'o Low Price é ' + ((D.ppl && D.ppl[g]) || 'não definido')}.`); }
+    /* 3. decisão */
+    if (RG[i] !== 6) L.push('', 'DECISÃO');
+    const mgMerc = v > 0 ? (v - CENT - D.cu[i]) / (v - CENT) : NaN;
+    if (RG[i] === 9) L.push(`Target pendente de programação: vai no arquivo do preço target (tipo de oferta 11, 35 dias), não na importação da mesa.`);
+    if (RG[i] === 8) L.push(`Target já programado: sem recomendação até ${D.tga[i] || '–'}.`);
+    if (RG[i] === 0) L.push(isNaN(PCTL[i]) ? `Acompanha o menor preço: ${R$(v)} − 0,01.` : `Curva de venda: ${nf1.format(PCTL[i])}% do menor preço (${R$(v)}).`);
+    if (RG[i] === 7) { const [mv_] = modaItem(i); L.push(`O menor preço está ${P1(v / mv_ - 1)} da moda: fora do delta seguro, o preço segue a moda de ${R$(mv_)}${isNaN(PCTL[i]) ? ' − 0,01' : ' × ' + nf1.format(PCTL[i]) + '%'}.`); }
+    if (RG[i] === 10) L.push(`Low Price do Universo PP: menor preço de mercado do grupo na filial (${R$(ppMenor(i))}) − 0,01.`);
+    if (RG[i] === 11) { const [mv_] = semP ? [0] : modaItem(i), mo_ = mv_ > 0 ? mv_ : D.mo[i] > 0 ? D.mo[i] : 0;
+      L.push(`Demais produtos do Universo PP: moda da filial${mo_ > 0 ? ` (${R$(mo_)})` : ''}.`); }
+    if (RG[i] === 2) L.push(tgt != null && tgf && Math.abs(MX[i] - tgt) < 0.005
+      ? `O mercado (${R$(v)}) está acima do preço target: o varejo ficou no target de ${R$(tgt)}.`
+      : `Acompanhar o mercado daria margem de ${P1(mgMerc)}, acima do máximo de ${nf1.format(UMAX[i])}% (${origemMax(i).split(',')[0]}): o varejo parou em ${R$(MX[i])}.`);
+    if (RG[i] === 3) L.push(semP ? `O preço ficou no mínimo de ${R$(MN[i])} (${origemMin(i)}).`
+      : `Acompanhar o mercado daria margem de ${P1(mgMerc)}, abaixo do mínimo, ${origemMin(i)}: o varejo parou em ${R$(MN[i])}${trv ? '; o atacado sai do varejo com a base de redução' : ''}.`);
+    if (RG[i] === 4) L.push(`Sem pesquisa: margem objetiva de ${nf1.format(UOBJ[i])}% sobre o custo de ${R$(D.cu[i])}.`);
+    if (RG[i] === 5) L.push(`Preço ajustado na mesa${v > 0 ? `; o mercado está em ${R$(v)}` : ''}.`);
+    if (RG[i] === 6) { const o = optInfo(i); L.push('', 'DECISÃO DO OPTIMUS');
       if (o.t === 'encarte_ok' && o.enc) {
         L.push('OPTIMUS: SUSPEITA DE ENCARTE DESCARTADA, SEGUE O VENCEDOR',
           `1. O vencedor ${o.n} está a ${R$(o.v)} como ${String(o.tp).toLowerCase()} em ${o.dia}; o mesmo preço apareceu como ${o.enc.tipo.toUpperCase()} em ${o.enc.dia}${o.enc.outra ? ` em outra loja da mesma empresa (${o.enc.outra})` : ''}.`);
         if (o.ps) L.push(`2. Mas ${o.n} pratica esse preço desde ${o.ps.desde}: ${o.ps.dias} dias e ${o.ps.coletas} coletas. Encarte da concorrência dura no máximo ${ENCARTE_MAX_DIAS} dias; passou disso, é promoção interna e o Optimus acompanha: vencedor − 0,01.`
           + (o.dA ? ` Além disso, o DDE de ${nf0.format(D.dde[i])} dias está acima da meta de ${nf0.format(metaDDE(i))}: acompanhar ajuda a girar o estoque.` : ''));
         else L.push(`2. As alternativas do Optimus ficariam abaixo do próprio vencedor: ${o.altTxt}${o.sf && o.sec ? `; o secundário ${o.sec.nome} (${R$(o.sec.v)}) foi descartado porque ${o.sf}` : ''}. Descer abaixo do vencedor não faz sentido, então o Optimus segue o vencedor − 0,01.`);
-        L.push(faixa(i)); return L.join('\n'); }
+        return fechar(); }
       L.push(`OPTIMUS: ${(o.t === 'encarte' ? 'POSSÍVEL ERRO DE TIPO DE COLETA' : o.t === 'erro' ? 'POSSÍVEL ERRO DE PESQUISA' : o.t === 'custo' ? 'PESQUISA ABAIXO DO CUSTO, CONSISTENTE' : 'PESQUISA CONSISTENTE')}`);
       if (o.t === 'encarte' && o.enc && o.sec) { L.push(`1. O concorrente vencedor ${o.n} está a ${R$(o.v)} como ${String(o.tp).toLowerCase()} em ${o.dia}, mas o mesmo preço (diferença de até 1%) foi coletado como ${o.enc.tipo.toUpperCase()} em ${o.enc.dia}${o.enc.outra ? ` em outra loja da mesma empresa no estado (${o.enc.outra})` : ''}, dentro da janela de ${o.enc.janela} dias da curva ${'ABC'[D.curva[i]]}. É um possível erro de tipo de coleta: veja o histórico do concorrente no gráfico.`,
         ...(o.sf ? [`2. O concorrente secundário ${o.sec.nome} a ${R$(o.sec.v)} (${o.sec.tipo.toLowerCase()}, ${o.sec.dia}) também foi descartado: ${o.sf}.`,
@@ -2099,7 +2134,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
                  : `3. Nenhum concorrente da filial tem moda consistente (3 dias ou mais): o Optimus aplicou o preço objetivo (margem ${nf1.format(UOBJ[i])}%) e o atacado com a base de redução de ${nf1.format(D.merch[i] || 0)}%.`]
           : [`2. Por isso o Optimus tirou ${o.n} e usou o concorrente secundário: ${o.sec.nome} a ${R$(o.sec.v)} (${o.sec.tipo.toLowerCase()}, ${o.sec.dia}) − 0,01.`]));
         if (o.dA) L.push(avisoDDE(i, o.n, o.v, o.ps));
-        L.push(faixa(i)); return L.join('\n'); }
+        return fechar(); }
       if (o.v != null) L.push(`1. Preço vencedor da linha: ${o.n} a ${R$(o.v)}${o.tp ? ' (' + o.tp.toLowerCase() + ')' : ''}${o.dia ? ' em ' + o.dia : ''}, o mesmo menor preço do mercado usado na mesa.`);
       if (o.mo != null) L.push(`2. Comparado com a ${o.f}: ${R$(o.mo)}. Diferença de ${(o.d > 0 ? '+' : '') + P1(o.d)}; o limite é ±${nf0.format((o.lim || 0) * 100)}% porque o vencedor está ${o.ac ? 'abaixo' : 'acima'} do custo (${R$(D.cu[i])}).`);
       else L.push('2. Sem moda confiável para comparar.');
@@ -2108,8 +2143,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (o.dde) L.push(`DDE de ${nf0.format(o.dde)} dias, acima da meta de ${DDE_META}: prioridade para a menor referência de mercado, com IP no máximo 100%.`);
       if (o.al != null && Math.abs(NV[i] - o.al) > 0.004 && !o.nota) L.push(`Arredondamento: ${R$(o.al)} não é um final válido na regra ${REGRA_RND[RND].nome.toLowerCase()}; ficou em ${R$(NV[i])}, sem passar do preço de referência.`);
       L.push(`Atacado: ${o.vm ? 'mantém a relação atacado/varejo do mercado' : 'base de redução de ' + nf1.format(D.merch[i] || 0) + '%'}, com no máximo 15% de desconto.`); }
-    L.push(resultado(i));
-    return L.join('\n');
+    return fechar();
   }
   function explicaCorte(i){
     const v = NV[i] / D.vm[i] - 1, tp = D.tipos[D.ti[i]] || '', fim = D.dfim[i] > 0 ? dfTxt(D.dfim[i]) : 'sem data fim', L = [];
@@ -2147,8 +2181,13 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     const txt = x.status === 'pendente' ? `SUG ${nf2.format(+x.varejo)}` : x.status === 'aceita' ? 'SUG aceita' : 'SUG rejeitada';
     return `<span class="${cor}" data-tip="${esc(`Sugestão do comprador ${x.usuario}: varejo ${brl(+x.varejo)}, atacado ${brl(+x.atacado || +x.varejo)}. Motivo: ${x.motivo}${x.observacao ? ' (' + x.observacao + ')' : ''}${x.fora_parametros ? '. Fora da mínima/máxima (confirmado pelo comprador)' : ''}. ${x.status === 'pendente' ? 'Pendente: vale só hoje.' : x.status === 'aceita' ? 'Aceita por ' + (x.decidido_por || 'Pricing') + '.' : 'Rejeitada por ' + (x.decidido_por || 'Pricing') + ': ' + (x.motivo_rejeicao || '')}`)}">${ic('send')}${txt}</span>`; };
   /* item crítico: mais caro que o menor preço do mercado em 30% ou mais dos dias de pesquisa (sem sinal com pouca referência) */
-  const seloCrit = i => { if (!D.crit || !D.crit[i]) return '';
-    return `<span class="crit" data-tip="Olhe com calma: nosso PDV ficou acima do menor preço dos concorrentes da filial em ${D.cpct[i]}% dos ${D.cdias[i]} dias com pesquisa válida">${ic('crit')}${D.cpct[i]}%</span>`; };
+  /* cenário pelos dias em que nosso PDV ficou acima do menor preço dos concorrentes da filial (comparação dia a dia):
+     até 10% aceitável, de 11% a 30% atenção, acima de 30% crítico */
+  const cenario = i => { const p = D.cpct ? D.cpct[i] : -1; return p == null || p < 0 ? '' : p <= 10 ? 'ok' : p <= 30 ? 'aten' : 'crit'; };
+  const CEN_TXT = { ok: ['Cenário aceitável', 'até 10%', 'crit-ok', 'check'], aten: ['Cenário de atenção', 'entre 11% e 30%', 'crit-aten', 'alerta'],
+    crit: ['Cenário crítico', 'acima de 30%', 'crit', 'crit'] };
+  const seloCrit = i => { const c = cenario(i); if (!c) return ''; const [t, faixa_, cls, ico] = CEN_TXT[c];
+    return `<span class="${cls}" data-tip="${t} (${faixa_}): nosso PDV ficou acima do menor preço dos concorrentes da filial em ${D.cpct[i]}% dos ${D.cdias[i]} dias com pesquisa válida.">${ic(ico)}${D.cpct[i]}%</span>`; };
   const seloBlk = i => { const b = BKI[i]; if (!b) return '';
     return `<span class="blk" data-tip="${esc(`BLOCK do comercial: ${b.motivo}${b.observacao ? ' (' + b.observacao + ')' : ''}. Por ${b.usuario} em ${String(b.criado_em || '').slice(0, 10).split('-').reverse().join('/')}. Preço vencedor do block: ${brl(+b.preco_vencedor)} (${titulo_(curto(b.concorrente || '').split(' - ')[0])}${b.data_pesquisa ? ', ' + b.data_pesquisa : ''}). Dura pelo menos 3 dias e até esse preço sair da análise; só aceita preço manual pelo menos 2% diferente dele.`)}">${ic('lock')}BLOCK</span>`; };
   col('prod', 'Produto', 'Identificação', 280, i => (SUB(i) ? `${esc(D.produtos[D.pi[i]])}<span class="subp" data-tip="Troca de PAI: o produto PAI ${SUB(i)} está sem estoque nesta filial, então este similar 100% de maior venda é precificado no lugar dele.">${ic('troca')}${SUB(i)}</span>` : esc(D.produtos[D.pi[i]])) + seloBlk(i) + seloSug(i) + seloCrit(i), i => D.produtos[D.pi[i]], '', () => D.produtos);
@@ -2227,7 +2266,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     for (let i = 0; i < N; i++) {
       if (F.travas.size && !F.travas.has(RG[i])) continue;
       if (F.extra.size) { const neg = NV[i] < D.cu[i] - 1e-9, ipf = D.vmk[i] > 0 && NV[i] / D.vmk[i] > 1.009;
-        if ((F.extra.has('neg') && !neg) || (F.extra.has('pos') && neg) || (F.extra.has('ipf') && !ipf) || (F.extra.has('opt') && !OPT.has(i)) || (F.extra.has('ace') && !aceito(i)) || (F.extra.has('blk') && !BKI[i]) || (F.extra.has('sug') && !sugPend(i)) || (F.extra.has('crit') && !(D.crit && D.crit[i]))) continue; }
+        if ((F.extra.has('neg') && !neg) || (F.extra.has('pos') && neg) || (F.extra.has('ipf') && !ipf) || (F.extra.has('opt') && !OPT.has(i)) || (F.extra.has('ace') && !aceito(i)) || (F.extra.has('blk') && !BKI[i]) || (F.extra.has('sug') && !sugPend(i)) || (F.extra.has('crit') && cenario(i) !== 'crit') || (F.extra.has('aten') && cenario(i) !== 'aten')) continue; }
       if (F.regra >= 0 && RG[i] !== F.regra) continue;
       if (F.corte === 9 && !(MUD[i] && !aceito(i))) continue;
       if (F.corte >= 0 && F.corte < 9 && !(MUD[i] && (CT[i] & (1 << F.corte)))) continue;
@@ -2773,9 +2812,19 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       <button class="tx" id="pisoPad">${ic('undo')}Voltar ao padrão</button>`; }
   on($('pPiso'), 'change', e => { const t = e.target; if (!t.dataset.uf) return; const v = parseFloat(String(t.value).replace(',', '.')); if (!isFinite(v)) return; PISO[+t.dataset.uf][t.dataset.c] = v; calcTudo(); salvar(); atualizar(); if (SEL >= 0) resumo(SEL); });
   on($('pPiso'), 'click', e => { if (!e.target.closest('#pisoPad')) return; D.ufs.forEach((_, u) => PISO[u] = { cesta: -15, sem: 0 }); montaPiso(); calcTudo(); salvar(); atualizar(); });
+  /* arredondamento e piso de margem agora ficam na gaveta "Filtros e ajustes" do site (aba Ajustes): ela lê e grava por aqui */
+  window.__psMesa = {
+    rnd(){ montaRnd(); return $('pRnd').innerHTML; },
+    setRnd(k){ if (!REGRA_RND[k]) return; RND = k; VC = tabelaVC(REGRA_RND[RND]); calcTudo(); atualizar(); if (SEL >= 0) { resumo(SEL); historico(SEL); } toast('Arredondamento: ' + REGRA_RND[RND].nome); },
+    piso(){ montaPiso(); return $('pPiso').innerHTML; },
+    setPiso(u, c, v){ if (!PISO[u] || !(c in PISO[u]) || !isFinite(v)) return; PISO[u][c] = v; calcTudo(); salvar(); atualizar(); if (SEL >= 0) resumo(SEL); },
+    pisoPadrao(){ D.ufs.forEach((_, u) => PISO[u] = { cesta: -15, sem: 0 }); calcTudo(); salvar(); atualizar(); if (SEL >= 0) resumo(SEL); },
+    tema(){ return document.getElementById('estilo-tema').textContent; } };      // tokens do tema atual (troca de tema não remonta a mesa)
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, br = s => s.split('-').reverse().join('/');
   function datasImportacao(){ const ini = new Date(), fim = new Date(); ini.setDate(ini.getDate() + 1); fim.setDate(fim.getDate() + 4);
     if (fim.getDay() === 6) fim.setDate(fim.getDate() + 2); else if (fim.getDay() === 0) fim.setDate(fim.getDate() + 1); return [ini, fim]; }
+  /* item com preço target sem a flag "pode seguir o mercado": é programado pelo arquivo do target (tipo 11, 35 dias) */
+  const viaTarget = i => !!(D.tgt && D.tgt[i] != null && !(D.tgf && D.tgf[i]));
   function montaExp(){ const [h, f] = datasImportacao();
     $('pExp').innerHTML = `<h4>Importação de preços</h4><p>Layout PRICE do Preço Bot, tipo de oferta 21. Vão só os preços aceitos: varejo (tipo 1) e atacado (tipo 2).</p>
       <div class="opt"><label class="on"><input type="radio" name="op" value="1" checked><b>Aplicar preço</b></label><label><input type="radio" name="op" value="2"><b>Cancelar preço</b></label></div>
@@ -2785,7 +2834,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   on($('pExp'), 'change', e => { if (e.target.name === 'op') $('pExp').querySelectorAll('.opt label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); });
   function linhasImportacao(){ const op = $('pExp').querySelector('input[name=op]:checked').value, ini = br($('eIni').value), fimd = br($('eFim').value), sim = $('eSim').value, tipo = String($('eTipo').value || '21');
     const f2 = v => v > 0 ? nf2.format(v).replace(/\./g, '') : '', l = [];
-    for (let i = 0; i < N; i++) { if (!aceito(i)) continue; const fil = D.filial_cod[D.fi[i]], prod = D.produto_cod[D.pi[i]];
+    for (let i = 0; i < N; i++) { if (!aceito(i) || viaTarget(i)) continue; const fil = D.filial_cod[D.fi[i]], prod = D.produto_cod[D.pi[i]];
       l.push([fil, '1', tipo, prod, f2(NV[i]), ini, fimd, sim, op]); if (NA[i] > 0 || op === '2') l.push([fil, '2', tipo, prod, f2(NA[i]), ini, fimd, sim, op]); }
     return l; }
   const CAB = ['Código da Filial', 'Tipo de Preço', 'ID Classificação', 'Código do Produto', 'Preço', 'Data Início', 'Data Fim', 'Similar', 'Tipo Operação'];
@@ -2793,7 +2842,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     if (b.id === 'eXls') { if (!window.XLSX) { toast('Biblioteca de Excel indisponível'); return; }
       const ini = br($('eIni').value), fimd = br($('eFim').value), an = [['Código da Filial', 'Filial', 'Código do Produto', 'Produto', 'Comprador', 'Categoria', 'Curva', 'Custo', 'Varejo atual', 'Atacado atual',
         'Varejo mercado', 'Novo varejo', 'Novo atacado', 'Margem nova', 'IP novo', 'Delta preço', 'Regra de negócio', 'Regra de alteração', 'Data início', 'Data fim']];
-      for (let i = 0; i < N; i++) if (aceito(i)) an.push([+D.filial_cod[D.fi[i]], curto(D.filiais[D.fi[i]]), +D.produto_cod[D.pi[i]], curto(D.produtos[D.pi[i]]), D.compradores[D.bi[i]], D.cats[D.gi[i]], 'ABC'[D.curva[i]],
+      for (let i = 0; i < N; i++) if (aceito(i) && !viaTarget(i)) an.push([+D.filial_cod[D.fi[i]], curto(D.filiais[D.fi[i]]), +D.produto_cod[D.pi[i]], curto(D.produtos[D.pi[i]]), D.compradores[D.bi[i]], D.cats[D.gi[i]], 'ABC'[D.curva[i]],
         D.cu[i], D.vm[i], D.am[i] || null, D.vmk[i] || null, NV[i], NA[i] || null, +((NV[i] - D.cu[i]) / NV[i]).toFixed(4), D.vmk[i] > 0 ? +(NV[i] / D.vmk[i]).toFixed(4) : null, +(NV[i] / D.vm[i] - 1).toFixed(4),
         rotRegra(i), MUD[i] ? (CT[i] ? CORTES.filter((_, k) => CT[i] & (1 << k)).map(x => x[0]).join(' / ') : 'Dentro da regra') : 'Reaplicar', ini, fimd]);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([CAB, ...l]), 'Importacao');
@@ -3092,7 +3141,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   if (!COMERCIAL) $('chCasc').style.display = 'none';
   $('bSugAll').onclick = () => { const l = VIS.filter(sugPend); if (!l.length) { toast('Nenhuma sugestão pendente nos itens filtrados'); return; } aceitarSug(l); };
   if (COMERCIAL) { ['bSugAll', 'bOpt', 'bAll', 'bProx', 'bNone', 'bReset', 'bRnd', 'bPiso', 'bExp', 'bProp', 'bBkp', 'chAce', 'chOpt'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
-    ORDEM = ORDEM.filter(x => x !== 'ok'); aplicaColunas(); }
+    ORDEM = ORDEM.filter(x => x !== 'ok'); aplicaColunas();
+    document.querySelectorAll('#dock .dsep').forEach((e, k) => { if (k > 0) e.style.display = 'none'; }); }       // sem separadores vazios no Comercial
   else { const el = $('bXlsA'); if (el) el.style.display = 'none'; }
   $('bTema').onclick = () => { try { const b = window.parent.document.querySelector('.st-key-ps_tema button'); if (b) b.click(); } catch (e) { toast('Use o botão de tema no topo do site'); } };
   $('bBkp').onclick = e => { montaBkp(); abrir('pBkp', e.currentTarget); };
@@ -3142,7 +3192,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   function chipOptimus(){ const cs = $('chSug'); if (cs) { let n = 0; for (let i = 0; i < N; i++) if (sugPend(i)) n++; cs.querySelector('em').textContent = nf0.format(n); }
     const cb = $('chBlk'); if (cb) { let n = 0; for (let i = 0; i < N; i++) if (BKI[i]) n++; cb.querySelector('em').textContent = nf0.format(n); }
     const ca = $('chAce'); if (ca) { let n = 0; for (let i = 0; i < N; i++) if (aceito(i)) n++; ca.querySelector('em').textContent = nf0.format(n); }
-    const cc = $('chCrit'); if (cc) { let n = 0; if (D.crit) for (let i = 0; i < N; i++) if (D.crit[i]) n++; cc.querySelector('em').textContent = nf0.format(n); cc.style.display = D.crit ? '' : 'none'; }
+    { let nc = 0, na_ = 0; if (D.cpct) for (let i = 0; i < N; i++) { const c = cenario(i); if (c === 'crit') nc++; else if (c === 'aten') na_++; }
+      [['chCrit', nc], ['chAten', na_]].forEach(([id, n]) => { const el = $(id); if (el) { el.querySelector('em').textContent = nf0.format(n); el.style.display = D.cpct ? '' : 'none'; } }); }
     const c = $('chOpt'); if (!c) return; c.style.display = OPT.size ? '' : 'none'; c.querySelector('em').textContent = nf0.format(OPT.size); if (!OPT.size && F.extra.has('opt')) { F.extra.delete('opt'); c.classList.remove('on'); } }
   on($('q'), 'input', e => { F.q = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { filtrar(); sc.scrollTop = 0; render(); }, 150); });
   document.querySelectorAll('.chip').forEach(b => on(b, 'click', () => {
@@ -3160,9 +3211,20 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   $('bReset').onclick = async () => { if (!OV.size && !OVA.size && !ACE.size) { toast('Não há ajustes manuais'); return; }
     if (!(await confirmar('Voltar à sugestão do motor', 'Todos os preços ajustados, aceites e ajustes do Optimus deste recorte voltam para a sugestão do motor. Deseja seguir?'))) return;
     OV.clear(); OVA.clear(); ACE.clear(); OPT.clear(); calcTudo(); salvar(); atualizar(); if (SEL >= 0) resumo(SEL); toast('Preços e aceites voltaram à sugestão do motor'); };
-  $('bFoco').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { document.body.classList.toggle('foco'); render(); }); };
-  on(document, 'fullscreenchange', () => { const fs = !!document.fullscreenElement; document.body.classList.toggle('fs', fs); document.body.classList.toggle('foco', fs); $('bFoco').classList.toggle('on', fs);
-    $('root').style.height = fs ? '100vh' : ALT + 'px'; if (!fs) ajustarAltura(); render(); if (SEL >= 0) historico(SEL); });
+  /* modo foco: a PÁGINA inteira vai para tela cheia e a mesa ocupa a janela (classe ps-foco-mesa no site). Assim a gaveta de
+     filtros, as janelas e os avisos do site continuam aparecendo; antes só a mesa ia para tela cheia e cobria tudo (02/12/2026) */
+  const PAI_DOC = (() => { try { return window.parent.document; } catch (e) { return null; } })();
+  const focoAtivo = () => !!(PAI_DOC && PAI_DOC.documentElement.classList.contains('ps-foco-mesa'));
+  const aplicarFoco = fs => { document.body.classList.toggle('fs', fs); document.body.classList.toggle('foco', fs); $('bFoco').classList.toggle('on', fs);
+    $('root').style.height = fs ? window.innerHeight + 'px' : ALT + 'px'; if (!fs) ajustarAltura(); render(); if (SEL >= 0) historico(SEL); };
+  $('bFoco').onclick = () => { if (!PAI_DOC) { document.body.classList.toggle('foco'); render(); return; }
+    const ligar = !focoAtivo(); PAI_DOC.documentElement.classList.toggle('ps-foco-mesa', ligar);
+    try { if (ligar && !PAI_DOC.fullscreenElement) { const r = PAI_DOC.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); }
+      else if (!ligar && PAI_DOC.fullscreenElement) PAI_DOC.exitFullscreen().catch(() => {}); } catch (e) {}
+    setTimeout(() => aplicarFoco(ligar), 150); };
+  if (PAI_DOC) on(PAI_DOC, 'fullscreenchange', () => { if (!PAI_DOC.fullscreenElement && focoAtivo()) { PAI_DOC.documentElement.classList.remove('ps-foco-mesa'); setTimeout(() => aplicarFoco(false), 150); } });
+  on(window, 'resize', () => { if (focoAtivo()) $('root').style.height = window.innerHeight + 'px'; });
+  if (focoAtivo()) setTimeout(() => aplicarFoco(true), 60);          // a mesa remontou (filtro novo) com o foco ligado
   on(window, 'resize', () => { render(); if (SEL >= 0) historico(SEL); });
   if (A.aviso) setTimeout(() => toast(A.aviso), 300);
 
@@ -3174,6 +3236,44 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   if (!HIST && (GUARD.v || 0) < 3) {                       // aceites dados em massa por versões antigas em itens da regra de corte saem (uma vez)
     let n = 0; for (let i = 0; i < N; i++) if (MUD[i] && CT[i] && ACE.get(i) === true) { ACE.delete(i); n++; }
     GUARD.v = 3; salvar(); if (n) setTimeout(() => toast(`${nf0.format(n)} aceites antigos em itens da regra de corte foram retirados`), 500); }
+  /* ---------- preço target pendente de programação: pop-up ao abrir a mesa com o arquivo pronto ----------
+     tipo de oferta 11 (promoção comercial), início amanhã, fim no início + 34 dias (35 dias); atacado = target com a base
+     de redução do item, arredondado como na mesa (no máximo 15% abaixo); sem base de redução, atacado igual ao varejo.
+     Vale só o filtro de estados (cesta ou não). Depois de baixar ou copiar, o analista confirma e os itens saem da pendência. */
+  const TP = Array.isArray(A.tgt_pend) ? A.tgt_pend : [];
+  const tgDatas = () => { const ini = new Date(); ini.setHours(0, 0, 0, 0); ini.setDate(ini.getDate() + 1); const fim = new Date(ini); fim.setDate(fim.getDate() + 34); return [ini, fim]; };
+  const tgAtac = t => t.m != null && t.m > 0 ? Math.min(t.v, piso15(roundAtacado(t.v * (1 - t.m / 100), t.v), t.v)) : t.v;
+  function linhasTarget(){ const [ini, fim] = tgDatas(), a_ = ini.toLocaleDateString('pt-BR'), b_ = fim.toLocaleDateString('pt-BR'), f2 = v => nf2.format(v).replace(/\./g, ''), l = [];
+    for (const t of TP) { l.push([String(t.f), '1', '11', String(t.p), f2(t.v), a_, b_, 'NAO', '1']); l.push([String(t.f), '2', '11', String(t.p), f2(tgAtac(t)), a_, b_, 'NAO', '1']); }
+    return l; }
+  function confirmarTarget(){ const m = $('modal');
+    m.innerHTML = `<div class="mcard glass"><h4>${ic('tgt', 'var(--primary)')}Os preços target já foram importados?</h4>
+      <p>Se você já mandou o arquivo para o sistema, os ${nf0.format(TP.length)} preços target saem da pendência e o lembrete só volta num novo envio de target.</p>
+      <div class="macts"><button class="tx" data-r="0">Ainda não</button><button class="tx pri" data-r="1">${ic('check')}Sim, tirar da pendência</button></div></div>`;
+    m.classList.add('on');
+    m.querySelector('[data-r="0"]').onclick = () => m.classList.remove('on');
+    m.querySelector('[data-r="1"]').onclick = () => { m.classList.remove('on'); ST.valor({ acao: 'target_programado', itens: TP.map(t => [t.f, t.p]), ts: Date.now() });
+      toast('Tirando os preços target da pendência'); }; }
+  function abrirTarget(){ if (!TP.length) return; const m = $('modal'), [ini, fim] = tgDatas();
+    const fils = new Set(TP.map(t => t.f)).size, prods = new Set(TP.map(t => t.p)).size, semBase = TP.filter(t => !(t.m > 0)).length;
+    const ufs = [...new Set(TP.map(t => String(t.uf).split(' - ')[0]))].filter(Boolean).sort().join(', ');
+    m.innerHTML = `<div class="mcard glass tgcard"><h4>${ic('tgt', 'var(--primary)')}Preço target pendente de programação</h4>
+      <p>${nf0.format(TP.length)} ${TP.length === 1 ? 'preço target aprovado ainda não foi programado' : 'preços target aprovados ainda não foram programados'} no sistema${ufs ? ' (' + esc(ufs) + ')' : ''}, dentro ou fora da cesta. Importe antes da análise.</p>
+      <div class="tgres"><div><span>Tipo de oferta</span><b>11 · promoção comercial</b></div><div><span>Vigência</span><b>${ini.toLocaleDateString('pt-BR')} a ${fim.toLocaleDateString('pt-BR')}</b></div>
+        <div><span>Filiais e produtos</span><b>${nf0.format(fils)} filiais, ${nf0.format(prods)} produtos</b></div><div><span>Atacado</span><b>${semBase ? nf0.format(semBase) + ' sem base de redução: atacado igual ao varejo' : 'target com a base de redução de cada item'}</b></div></div>
+      <div class="macts"><button class="tx" data-r="dep">Depois</button><button class="tx" data-r="copy">${ic('copy')}Copiar</button><button class="tx pri" data-r="xls">${ic('up')}Baixar Excel</button></div></div>`;
+    m.classList.add('on');
+    m.querySelector('[data-r="dep"]').onclick = () => { m.classList.remove('on'); try { sessionStorage.setItem('ps_tgt_depois', String(TP.length)); } catch (e) {} };
+    m.querySelector('[data-r="copy"]').onclick = async () => { try { await navigator.clipboard.writeText(linhasTarget().map(r => r.join('\t')).join('\n')); toast(nf0.format(TP.length * 2) + ' linhas copiadas'); confirmarTarget(); }
+      catch (err) { toast('Não foi possível copiar; use o Excel'); } };
+    m.querySelector('[data-r="xls"]').onclick = () => { if (!window.XLSX) { toast('Biblioteca de Excel indisponível'); return; }
+      const an = [['Código da Filial', 'Filial', 'Estado', 'Código do Produto', 'Produto', 'Preço target (varejo)', 'Base de redução (%)', 'Atacado']];
+      for (const t of TP) an.push([t.f, curto(t.nf), String(t.uf).split(' - ')[0], t.p, curto(t.np), t.v, t.m != null ? t.m : null, tgAtac(t)]);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([CAB, ...linhasTarget()]), 'Importacao');
+      XLSX.writeFile(wb, `PriceSense_Target_PRICE_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(TP.length * 2) + ' linhas no Excel'); confirmarTarget(); }; }
+  { const ch = $('chTgt'); if (ch) { ch.querySelector('em').textContent = nf0.format(TP.length); ch.style.display = TP.length && !COMERCIAL && !HIST ? '' : 'none'; ch.onclick = abrirTarget; } }
+  if (TP.length && !COMERCIAL && !HIST && !ASSISTIR) { let dep = null; try { dep = sessionStorage.getItem('ps_tgt_depois'); } catch (e) {}
+    if (dep !== String(TP.length)) setTimeout(abrirTarget, 700); }
   filtrar(); kpis();
   chipOptimus();
   if (VIS.length) selecionar(VIS[0]); else { render(); resumo(-1); historico(-1); }
