@@ -62,8 +62,14 @@ def _sair() -> None:
 
 pagina_login = st.Page(login.render, title="Entrar", icon=":material/login:", url_path="entrar", default=not st.session_state.logado)
 
+# Antes do login, os endereços das telas (ex.: /admin depois de um F5) também abrem a entrada,
+# em vez do aviso "Page not found" do Streamlit.
+ROTAS_INTERNAS = ("inicio", "preco-bot", "pricing-promo", "pesquisa-de-mercado", "pricing-regular", "revisao-de-margem",
+                  "relatorios", "publicar", "perfil", "admin", "sair")
+
 if not st.session_state.logado:
-    st.navigation([pagina_login], position="hidden").run()
+    st.navigation([pagina_login] + [st.Page(login.render, title="Entrar", url_path=r) for r in ROTAS_INTERNAS],
+                  position="hidden").run()
     st.stop()
 
 modo_logo = "dark" if theme.escuro() else "light"
