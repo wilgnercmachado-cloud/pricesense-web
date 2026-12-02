@@ -2804,11 +2804,12 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (b) { b.click(); return; } } catch (e) {} toast(`Abra "${nome}" no topo da tela`); };
   /* gaveta única do site (Filtros e ajustes): abre e, se pedido, já vai para a aba */
   const abrirGaveta = aba => { try { const pai = window.parent.document, b = pai.querySelector('.st-key-reg_menu [data-testid="stPopoverButton"]') || pai.querySelector('.st-key-reg_menu button');
-      if (b) { b.click();
+      if (b) { if (b.getAttribute('aria-expanded') !== 'true') b.click();     /* já aberta: só troca a aba */
         if (aba) { let n = 0; const t = setInterval(() => { const tab = [...pai.querySelectorAll('[data-testid="stPopoverBody"] [role="tab"]')].find(x => (x.innerText || '').trim() === aba);
           if (tab) { tab.click(); clearInterval(t); } else if (++n > 25) clearInterval(t); }, 100); }
         return; } } catch (e) {} toast('Não encontrei os filtros: recarregue a página'); };
   $('bFiltro').onclick = () => abrirGaveta('');
+  try { window.parent.document.documentElement.classList.add('ps-mesa-filtro'); } catch (e) {}   /* o site esconde o botão dele: o desta barra assume */
   $('bRegras').onclick = () => abrirGaveta('Regra');
   /* o botão mostra quantos filtros estão ativos, igual ao do site */
   const rotFiltro = () => { try { const b = window.parent.document.querySelector('.st-key-reg_menu [data-testid="stPopoverButton"]'), m = b && (b.innerText || '').match(/Filtros(\s*·\s*\d+)?/);
