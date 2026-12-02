@@ -8,6 +8,11 @@ Regras combinadas com o usuário:
 - flag desmarcada: o motor recomenda programar o target (tipo de oferta 11 - comercial), atacado = varejo com a base de
   redução; quando o PDV já está no target com tipo PROMOCAO COMERCIAL (11) ou APP (10), fica sem recomendação até os 35 dias;
 - flag marcada: o target vira o preço máximo de varejo para o motor e para o Optimus.
+
+Programação (02/12/2026): cada envio aprovado deixa o filial + produto PENDENTE de programação (programado_em vazio).
+Ao abrir a PriceMetrics, um pop-up oferece o arquivo pronto com todos os pendentes (só o filtro de estados vale, cesta ou
+não): tipo de oferta 11, início amanhã e fim no início + 34 dias (35 dias), atacado = varejo com a base de redução
+(arredondado como na mesa) ou igual ao varejo sem base. Depois o analista confirma que importou e os itens saem da pendência.
 """
 from __future__ import annotations
 
@@ -89,10 +94,14 @@ def salvar(df: pd.DataFrame, enviado_por: str, aprovado_por: str) -> dict:
     ate = (agora.astimezone(FUSO).date() + dt.timedelta(days=VIGENCIA_DIAS)).isoformat()
     lote = str(uuid.uuid4())[:8]
     regs = [{"filial": int(f), "produto": int(p), "varejo": round(float(v), 2), "importado_em": agora.isoformat(), "vigencia_ate": ate,
-             "lote": lote, "enviado_por": enviado_por, "aprovado_por": aprovado_por}
+             "lote": lote, "enviado_por": enviado_por, "aprovado_por": aprovado_por, "programado_em": None, "programado_por": None}
             for f, p, v in zip(df["filial"], df["produto"], df["varejo"])]
     for k in range(0, len(regs), 2000):
-        db.sb().table(TABELA).upsert(regs[k:k + 2000], on_conflict="filial,produto").execute()
+        try:                                    # novo envio: volta a ficar pendente de programação
+            db.sb().table(TABELA).upsert(regs[k:k + 2000], on_conflict="filial,produto").execute()
+        except Exception:                       # bloco 22 ainda não rodado (sem a coluna programado_em)
+            db.sb().table(TABELA).upsert([{c: v for c, v in r.items() if c not in ("programado_em", "programado_por")} for r in regs[k:k + 2000]],
+                                         on_conflict="filial,produto").execute()
     vigentes.clear()
     return {"linhas": len(regs), "ate": ate}
 
@@ -101,19 +110,22 @@ def salvar(df: pd.DataFrame, enviado_por: str, aprovado_por: str) -> dict:
 def vigentes() -> pd.DataFrame:
     """Targets dentro da vigência (até a data, inclusive)."""
     hoje = dt.datetime.now(FUSO).date().isoformat()
-    linhas, pagina = [], 0
-    try:
-        while True:
-            r = (db.sb().table(TABELA).select("filial, produto, varejo, importado_em, vigencia_ate, lote")
-                 .gte("vigencia_ate", hoje).order("filial").order("produto").range(pagina * 1000, pagina * 1000 + 999).execute())
-            d = r.data or []
-            linhas += d
-            if len(d) < 1000:
-                break
-            pagina += 1
-    except Exception:
-        pass
-    return pd.DataFrame(linhas, columns=["filial", "produto", "varejo", "importado_em", "vigencia_ate", "lote"])
+    colunas = ["filial", "produto", "varejo", "importado_em", "vigencia_ate", "lote", "programado_em"]
+    for cols in (", ".join(colunas), ", ".join(colunas[:-1])):      # sem o bloco 22, lê sem a coluna programado_em
+        linhas, pagina = [], 0
+        try:
+            while True:
+                r = (db.sb().table(TABELA).select(cols)
+                     .gte("vigencia_ate", hoje).order("filial").order("produto").range(pagina * 1000, pagina * 1000 + 999).execute())
+                d = r.data or []
+                linhas += d
+                if len(d) < 1000:
+                    break
+                pagina += 1
+            return pd.DataFrame(linhas, columns=colunas)
+        except Exception:
+            continue
+    return pd.DataFrame(columns=colunas)
 
 
 def versao() -> str:
@@ -126,6 +138,11 @@ def versao() -> str:
         alvo = f"{r.count or 0}:{(r.data or [{}])[0].get('importado_em', '') if r.data else ''}"
     except Exception:
         alvo = "?"
+    try:                                        # pendentes de programação (muda quando o analista confirma a importação)
+        r = (db.sb().table(TABELA).select("filial", count="exact").gte("vigencia_ate", hoje).is_("programado_em", "null").limit(1).execute())
+        alvo += f":p{r.count or 0}"
+    except Exception:
+        pass
     try:
         f = db.sb().table(FLAGS).select("nivel, valor").eq("marcado", True).execute().data or []
         marcadas = str(sorted((x["nivel"], x["valor"]) for x in f))
@@ -224,5 +241,59 @@ def por_linha(b: pd.DataFrame) -> dict:
             if fl.get(("comprador", comp[i])) or fl.get(("categoria", f"{comp[i]}|{cat[i]}")) or fl.get(("fornecedor", f"{comp[i]}|{cat[i]}|{f_}")):
                 flag[i] = 1
     fmt = lambda d: f"{d[8:10]}/{d[5:7]}" if isinstance(d, str) and len(d) >= 10 else None
+    s_p = pd.Series(t["programado_em"].notna().to_numpy(), index=idx)
+    s_p = s_p[~s_p.index.duplicated(keep="last")]
+    prog = s_p.reindex(chave).fillna(False).to_numpy().astype(bool)
     return {"tgt": [round(float(x), 2) if np.isfinite(x) else None for x in v], "tgf": flag.tolist(),
-            "tga": [fmt(a) if ok else None for a, ok in zip(ate, tem)]}
+            "tga": [fmt(a) if ok else None for a, ok in zip(ate, tem)],
+            "tgp": [int(bool(p_) and ok) for p_, ok in zip(prog, tem)]}          # 1 = já programado (confirmado no pop-up)
+
+
+# ---------------------------------------------------------------- programação (pop-up da PriceMetrics)
+def pendentes(df: pd.DataFrame, estados: list[str] | None, regras: pd.DataFrame | None = None) -> list[dict]:
+    """Targets vigentes ainda não programados, no filtro de estados (cesta ou não). Cada item: filial, produto, varejo do
+    target, base de redução (Profimetrics; sem regra, a do relatório; sem nenhuma, None = atacado unitário) e nomes."""
+    t = vigentes()
+    if t.empty:
+        return []
+    t = t[t["programado_em"].isna()]
+    if t.empty:
+        return []
+    fc, pc = _cod(df["Filial"]), _cod(df["Produto"])
+    est_fil = dict(zip(fc, df["Estado"].astype(str).to_numpy()))
+    nome_fil = dict(zip(fc, df["Filial"].astype(str).to_numpy()))
+    nome_prod = dict(zip(pc, df["Produto"].astype(str).to_numpy()))
+    red_rel = pd.Series(pd.to_numeric(df["base_red_atacado"], errors="coerce").to_numpy() if "base_red_atacado" in df else np.full(len(df), np.nan),
+                        index=pd.MultiIndex.from_arrays([fc, pc]))
+    red_rel = red_rel[~red_rel.index.duplicated(keep="last")]
+    t = t.assign(estado=[est_fil.get(int(f)) for f in t["filial"]])
+    t = t[t["estado"].notna()]                  # só filiais da base que o usuário enxerga (estados dele)
+    if estados:
+        t = t[t["estado"].isin(estados)]
+    if t.empty:
+        return []
+    fil, pro = t["filial"].astype("int64"), t["produto"].astype("int64")
+    from core import profimetrics as pf
+    r = pf.regras_por_item(fil.astype(str).reset_index(drop=True), pro.reset_index(drop=True), regras)
+    m_pf = r["merch"].to_numpy(dtype=float)
+    m_rel = red_rel.reindex(pd.MultiIndex.from_arrays([fil.to_numpy(), pro.to_numpy()])).to_numpy(dtype=float)
+    m = np.where(np.isfinite(m_pf), m_pf, m_rel)
+    return [{"f": int(f), "p": int(p), "v": round(float(v), 2), "m": (round(float(x), 2) if np.isfinite(x) and x > 0 else None),
+             "nf": nome_fil.get(int(f), str(int(f))), "np": nome_prod.get(int(p), str(int(p))), "uf": e or ""}
+            for f, p, v, x, e in zip(fil, pro, t["varejo"], m, t["estado"])]
+
+
+def marcar_programados(pares: list, usuario: str) -> int:
+    """Tira da pendência os filial + produto confirmados pelo analista (importou o arquivo do target)."""
+    agora = dt.datetime.now(dt.timezone.utc).isoformat()
+    por_filial: dict[int, list[int]] = {}
+    for f, p in pares:
+        por_filial.setdefault(int(f), []).append(int(p))
+    n = 0
+    for f, ps in por_filial.items():
+        for k in range(0, len(ps), 400):
+            r = (db.sb().table(TABELA).update({"programado_em": agora, "programado_por": usuario})
+                 .eq("filial", f).in_("produto", ps[k:k + 400]).is_("programado_em", "null").execute())
+            n += len(r.data or [])
+    vigentes.clear()
+    return n

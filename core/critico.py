@@ -15,7 +15,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-LIMITE = 0.30
+LIMITE = 30                  # % (arredondado) acima disso é cenário crítico; de 11 a 30 atenção; até 10 aceitável (02/12/2026)
 MIN_DIAS = 5
 TIPOS_OK = (0, 1, 4)          # 1-PRECO REGULAR, 5-PROMOCAO, 6-PONTO EXTRA (mesmos tipos do preço vencedor)
 
@@ -78,7 +78,7 @@ def por_linha(b: pd.DataFrame, hist: dict | None) -> dict:
     dias = r["dias"].fillna(0).to_numpy().astype(int)
     pct = r["pct"].to_numpy()
     valido = (dias >= MIN_DIAS) & np.isfinite(pct)
-    crit = valido & (pct >= LIMITE - 1e-9)
+    crit = valido & (np.round(np.nan_to_num(pct) * 100) > LIMITE)
     return {"crit": crit.astype(int).tolist(),
             "cpct": np.where(valido, np.round(np.nan_to_num(pct) * 100), -1).astype(int).tolist(),
             "cdias": np.where(valido, dias, 0).astype(int).tolist()}
