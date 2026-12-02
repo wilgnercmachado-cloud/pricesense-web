@@ -24,7 +24,7 @@ _DICIONARIOS = {"F": "Filial", "C": "Classificação", "B": "Comprador", "D": "D
 _BLOQUEIO = re.compile(r"VENCIMENTO|ENCARTE|MIDIA")
 
 
-VERSAO = "2026-11-11"   # muda quando o formato lido muda: invalida a base guardada em cache no servidor
+VERSAO = "2026-12-02"   # 02/12: vencedor com coletas de outras filiais do mesmo concorrente   # muda quando o formato lido muda: invalida a base guardada em cache no servidor
 
 
 class ErroLeitura(ValueError):
@@ -163,12 +163,16 @@ def _pesquisa_valida(df: pd.DataFrame, A: dict) -> np.ndarray:
 
 
 def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None) -> list[str]:
-    """Recalcula o preço vencedor de cada filial x produto (altera df). Feito em numpy, para gastar pouca memória.
+    """Recalcula o preço vencedor de cada filial x produto (altera df). Feito em numpy/pandas, com pouca memória.
 
-    0. Corte de erro (só aqui; o histórico mostra a pesquisa como veio): margem de mercado entre -40% e +60% e
-       atacado do concorrente não maior que o varejo dele.
+    0. Corte de erro (só aqui; o histórico mostra a pesquisa como veio): margem de mercado entre -40% e +60% (com o custo
+       da própria linha filial x produto) e atacado do concorrente não maior que o varejo dele.
     1. Recorte: os últimos 3 dias de pesquisa de cada filial (HTML somado à 1067, quando houver).
-    2. Para cada concorrente associado à filial, o dia mais recente de coleta no recorte, de qualquer tipo.
+    2. Para cada concorrente associado à filial, o dia mais recente de coleta do produto, de qualquer tipo, FEITA POR
+       QUALQUER FILIAL (02/12/2026): a loja concorrente costuma ser coletada por várias filiais, e a coleta de uma vale
+       para todas as filiais associadas a ela — a mesma conta do gráfico de concorrência. Antes só valia a coleta feita
+       pela própria filial, e um preço menor coletado por outra filial (ex.: a 1067 do dia) ficava fora do vencedor.
+       O dia precisa estar dentro do recorte da filial.
     3. Se nesse dia houver coleta de tipo fora de REGULAR, PROMOÇÃO e PONTO EXTRA, o concorrente sai.
     4. O vencedor é o menor preço entre os que sobraram; a moda é a do concorrente vencedor no período.
     A 1067 substitui o HTML na mesma filial + produto + concorrente + data.
@@ -183,33 +187,53 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None) -> 
         ke = _chave(extra["p"], extra["f"], extra["k"]) * 100000 + (np.asarray(extra["dia"]) % 100000)
         manter = ~np.isin(kh, ke)
         del kh, ke
-        A = {c: np.concatenate([A[c][manter], np.asarray(extra[c]).astype(A[c].dtype)]) for c in cols}
+        A = {c: np.concatenate([A[c][manter].astype(np.int64 if c in ("k", "f") else A[c].dtype),
+                                np.asarray(extra[c]).astype(np.int64 if c in ("k", "f") else A[c].dtype)]) for c in cols}
     ok = (A["v"] > 0) & (A["dia"] > 0)
-    A = {c: A[c][ok] for c in cols}
-    A = {c: A[c][_pesquisa_valida(df, A)] for c in cols}
-    # recorte por filial
+    ok &= ~((A["a"] > 0) & (A["a"] > A["v"]))                         # atacado maior que o varejo: erro de coleta
+    A = {c: np.asarray(A[c])[ok] for c in cols}
+    # recorte por filial: os 3 últimos dias de pesquisa da própria filial
     fd = np.unique((A["f"].astype(np.int64) << 32) | A["dia"].astype(np.int64))
     ff, dd = (fd >> 32).astype(np.int64), (fd & 0xFFFFFFFF).astype(np.int64)
     corte = {}
     for f in np.unique(ff):
         dias_f = dd[ff == f]
         corte[int(f)] = int(dias_f[-3]) if len(dias_f) >= 3 else int(dias_f[0])
-    lim = np.zeros(int(ff.max()) + 1 if len(ff) else 1, dtype=np.int64)
-    for f, c in corte.items():
-        lim[f] = c
-    jan = A["dia"] >= lim[A["f"].astype(np.int64)]
-    W = {c: A[c][jan] for c in cols}
-    # dia mais recente de cada concorrente e concorrentes com tipo excluído nesse dia
-    w = pd.DataFrame(W)
-    w["ch"] = _chave(w["p"].to_numpy(), w["f"].to_numpy(), w["k"].to_numpy())
-    w = w[w["dia"].to_numpy() == w.groupby("ch")["dia"].transform("max").to_numpy()]
-    ruins = w.loc[~w["t"].isin(list(TIPOS_VALIDOS)), "ch"].unique()
-    w = w[~w["ch"].isin(ruins)]
-    w = w.sort_values(["ch", "v"]).drop_duplicates("ch")
+    # concorrentes associados a cada filial: quem a filial já coletou (qualquer produto)
+    pares = np.unique((A["f"].astype(np.int64) << 20) | A["k"].astype(np.int64))
+    assoc = pd.DataFrame({"f": (pares >> 20).astype(np.int32), "k": (pares & 0xFFFFF).astype(np.int32)})
+    # só o que pode cair no recorte de alguma filial (memória: o histórico inteiro não precisa entrar na conta)
+    if corte:
+        jan = A["dia"] >= min(corte.values())
+        A = {c: A[c][jan] for c in cols}
+    # coleta mais recente de cada produto x concorrente, de qualquer filial
+    w = pd.DataFrame({"p": A["p"].astype(np.int32), "k": A["k"].astype(np.int32), "t": A["t"].astype(np.int8),
+                      "dia": A["dia"].astype(np.int64), "v": A["v"].astype(np.int32), "a": A["a"].astype(np.int32)})
+    del A
+    ult = w.groupby(["p", "k"])["dia"].transform("max").to_numpy()
+    w = w[w["dia"].to_numpy() == ult]
+    ruim = ~w["t"].isin(list(TIPOS_VALIDOS))
+    ruins = w.loc[ruim, ["p", "k"]].drop_duplicates()
+    if len(ruins):
+        w = w.merge(ruins.assign(_r=1), on=["p", "k"], how="left")
+        w = w[w["_r"].isna()].drop(columns="_r")
+    # cada coleta vale para as filiais associadas ao concorrente que têm o produto na base
+    w = w.merge(assoc, on="k")
+    linhas = pd.DataFrame({"p": df["_p"].astype(np.int32).to_numpy(), "f": df["_f"].astype(np.int32).to_numpy(),
+                           "cu": df["cu"].to_numpy(dtype=np.float64)}).drop_duplicates(["p", "f"])
+    w = w.merge(linhas, on=["p", "f"])
+    lim = w["f"].map(corte).to_numpy(dtype=float)
+    w = w[np.isfinite(lim) & (w["dia"].to_numpy() >= np.nan_to_num(lim, nan=np.inf))]
+    # corte de margem com o custo da linha filial x produto
+    v_ = w["v"].to_numpy(dtype=np.float64) / 100
+    cu_ = w["cu"].to_numpy(dtype=np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mg = np.where(v_ > 0, (v_ - cu_) / v_, np.nan)
+    faixa = ~(cu_ > 0.09) | ((mg >= MARGEM_MERCADO_MIN - 1e-9) & (mg <= MARGEM_MERCADO_MAX + 1e-9))
+    w = w[faixa]
     w = w.sort_values(["p", "f", "v", "dia"], ascending=[True, True, True, False]).drop_duplicates(["p", "f"])
 
-    del A, W
-    chave_df = pd.MultiIndex.from_arrays([df["_p"].astype(np.int32).to_numpy(), df["_f"].astype(np.int16).to_numpy()])
+    chave_df = pd.MultiIndex.from_arrays([df["_p"].astype(np.int32).to_numpy(), df["_f"].astype(np.int32).to_numpy()])
     w = w.set_index(["p", "f"]).reindex(chave_df)
     tem = w["v"].notna().to_numpy()
     v = np.where(tem, w["v"].to_numpy(dtype=float) / 100, 0.0)
