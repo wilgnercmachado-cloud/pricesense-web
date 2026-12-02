@@ -412,14 +412,19 @@ a[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMater
   background: linear-gradient(135deg, var(--ps-primary), color-mix(in srgb, var(--ps-primary) 55%, var(--ps-up)));
   box-shadow: 0 6px 14px -7px var(--ps-primary); }
 a[data-testid="stSidebarNavLink"]:focus-visible { outline: 2px solid var(--ps-primary) !important; outline-offset: 1px; }
-html.ps-rail a[data-testid="stSidebarNavLink"] { padding: 0 !important; height: 44px !important; }
+html.ps-rail a[data-testid="stSidebarNavLink"] { padding: 0 !important; height: 40px !important; min-height: 40px !important; }
 html.ps-rail a[data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] { width: 34px; height: 34px; }
+html.ps-rail [data-testid="stNavSectionHeader"] { margin: 8px 18px 6px !important; }
 html.ps-rail a[data-testid="stSidebarNavLink"][aria-current="page"] { background: transparent !important; border-color: transparent !important; }
-[data-testid="stSidebarContent"] { padding-bottom: 88px !important; }
-html.ps-rail [data-testid="stSidebarContent"] { padding-bottom: 176px !important; }
+/* a área rolável do menu termina acima do rodapé: nenhum item do menu passa por baixo dos botões, em nenhuma altura de tela
+   (100vh dividido pelo zoom do site, como na área principal) */
+[data-testid="stSidebarContent"] { height: auto !important; max-height: calc(100vh / var(--ps-zoom, .9) - 82px) !important; overflow-y: auto !important; overflow-x: hidden !important;
+  padding-bottom: 6px !important; scrollbar-width: thin; }
+html.ps-rail [data-testid="stSidebarContent"] { max-height: calc(100vh / var(--ps-zoom, .9) - 150px) !important; scrollbar-width: none; }
+html.ps-rail [data-testid="stSidebarContent"]::-webkit-scrollbar { display: none; }
 section[data-testid="stSidebar"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 12px; height: 56px; border-radius: 16px;
   background: var(--ps-raised); border: 1px solid var(--ps-line); pointer-events: none; }
-html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; height: 150px; }
+html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; height: 134px; }
 /* os três botões ficam sobre o rodapé do menu (fixos, como antes ficavam no topo) */
 .st-key-ps_sino, #ps-fs, .st-key-ps_tema { position: fixed !important; top: auto !important; right: auto !important; bottom: 20px !important; z-index: 1000003 !important; }
 .st-key-ps_sino { left: 22px !important; }
@@ -439,10 +444,19 @@ html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; 
 .st-key-ps_sino [data-testid="stPopoverButton"] > div > div[aria-hidden="true"] { display: none !important; }
 html.ps-rail .st-key-ps_sino, html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema { left: 18px !important; }
 html.ps-rail .st-key-ps_tema { bottom: 20px !important; }
-html.ps-rail #ps-fs { bottom: 66px !important; }
-html.ps-rail .st-key-ps_sino { bottom: 112px !important; }
-html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"], html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema button { width: 40px !important; min-width: 40px !important; }
+html.ps-rail #ps-fs { bottom: 60px !important; }
+html.ps-rail .st-key-ps_sino { bottom: 100px !important; }
+html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"], html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema button { width: 40px !important; min-width: 40px !important;
+  height: 36px !important; min-height: 36px !important; }
 html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] { right: -2px; top: -4px; }
+/* entre 761 e 900 px o menu encolhido volta a ter a largura cheia: o rodapé volta a ser em linha */
+@media (min-width: 761px) and (max-width: 900px) {
+  html.ps-rail section[data-testid="stSidebar"]::after { left: 14px; right: 14px; height: 56px; }
+  html.ps-rail .st-key-ps_sino, html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema { bottom: 20px !important; }
+  html.ps-rail .st-key-ps_sino { left: 22px !important; } html.ps-rail #ps-fs { left: 92px !important; } html.ps-rail .st-key-ps_tema { left: 162px !important; }
+  html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"], html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema button { width: 64px !important; min-width: 64px !important; height: 40px !important; min-height: 40px !important; }
+  html.ps-rail [data-testid="stSidebarContent"] { max-height: calc(100vh / var(--ps-zoom, .9) - 82px) !important; }
+}
 /* a faixa do topo some: o conteúdo sobe (o cabeçalho continua existindo, transparente, para o botão do menu no celular) */
 header[data-testid="stHeader"] { background: transparent !important; border: 0 !important; box-shadow: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
@@ -451,8 +465,15 @@ header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointe
 [data-testid="stMainBlockContainer"] { padding-top: 1.6rem; }
 @media (max-width: 760px) {
   section[data-testid="stSidebar"]::after { display: none; }
-  .st-key-ps_sino, #ps-fs, .st-key-ps_tema { top: 9px !important; bottom: auto !important; left: auto !important; }
-  .st-key-ps_tema { right: 12px !important; } #ps-fs { right: 84px !important; } .st-key-ps_sino { right: 156px !important; }
+  .st-key-ps_sino, #ps-fs, .st-key-ps_tema, html.ps-rail .st-key-ps_sino, html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema { top: 9px !important; bottom: auto !important; left: auto !important; }
+  .st-key-ps_tema, html.ps-rail .st-key-ps_tema { right: 12px !important; }
+  #ps-fs, html.ps-rail #ps-fs { right: 84px !important; }
+  .st-key-ps_sino, html.ps-rail .st-key-ps_sino { right: 156px !important; }
+  .st-key-ps_sino [data-testid="stPopoverButton"], #ps-fs, .st-key-ps_tema button, html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"], html.ps-rail #ps-fs,
+  html.ps-rail .st-key-ps_tema button { width: 64px !important; min-width: 64px !important; height: 40px !important; min-height: 40px !important;
+    background: var(--ps-surface-solid) !important; border-color: var(--ps-line) !important; }
+  html.ps-rail section[data-testid="stSidebar"]::after { display: none; }
+  [data-testid="stSidebarContent"], html.ps-rail [data-testid="stSidebarContent"] { max-height: none !important; }
   [data-testid="stMainBlockContainer"] { padding-top: 4.6rem; }
 }
 """
