@@ -2123,7 +2123,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (o.t === 'encarte_ok' && o.enc) {
         L.push('OPTIMUS: SUSPEITA DE ENCARTE DESCARTADA, SEGUE O VENCEDOR',
           `1. O vencedor ${o.n} está a ${R$(o.v)} como ${String(o.tp).toLowerCase()} em ${o.dia}; o mesmo preço apareceu como ${o.enc.tipo.toUpperCase()} em ${o.enc.dia}${o.enc.outra ? ` em outra loja da mesma empresa (${o.enc.outra})` : ''}.`);
-        if (o.ps) L.push(`2. Mas ${o.n} pratica esse preço desde ${o.ps.desde}: ${o.ps.dias} dias e ${o.ps.coletas} coletas. Encarte da concorrência dura no máximo ${ENCARTE_MAX_DIAS} dias; passou disso, é promoção interna e o Optimus acompanha: vencedor − 0,01.`
+        if (o.mv) L.push(`2. Mas o DDE é de ${nf0.format(D.dde[i])} dias, acima de ${DDE_SEGUIR}, e a moda do próprio ${o.n} é ${R$(o.mv.v)} (${o.mv.n} dias), menor que o preço suspeito: o item é volátil e o concorrente costuma ficar até abaixo disso. O Optimus segue o vencedor − 0,01 para girar o estoque.`);
+        else if (o.ps) L.push(`2. Mas ${o.n} pratica esse preço desde ${o.ps.desde}: ${o.ps.dias} dias e ${o.ps.coletas} coletas. Encarte da concorrência dura no máximo ${ENCARTE_MAX_DIAS} dias; passou disso, é promoção interna e o Optimus acompanha: vencedor − 0,01.`
           + (o.dA ? ` Além disso, o DDE de ${nf0.format(D.dde[i])} dias está acima da meta de ${nf0.format(metaDDE(i))}: acompanhar ajuda a girar o estoque.` : ''));
         else L.push(`2. As alternativas do Optimus ficariam abaixo do próprio vencedor: ${o.altTxt}${o.sf && o.sec ? `; o secundário ${o.sec.nome} (${R$(o.sec.v)}) foi descartado porque ${o.sf}` : ''}. Descer abaixo do vencedor não faz sentido, então o Optimus segue o vencedor − 0,01.`);
         return fechar(); }
@@ -2890,7 +2891,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const empK = k => String((D.hE && D.hE[k]) || curto(D.hK[k] || '').split(' - ')[0]).toUpperCase().trim();
   function encarteSuspeito(i, k, preco, rows){
     if (k == null || !(preco > 0)) return null;
-    const janela = D.curva[i] === 0 ? 15 : 30;
+    const janela = D.curva[i] === 2 ? 15 : 7;                 // dias para trás: curvas A e B olham 7 dias, curva C 15 (02/12/2026)
     let ancora = -Infinity;                                   // dia da coleta de hoje desse preço
     for (const j of rows) if (D.dk[j] === k && TIPO_OK.has(D.dtp[j]) && Math.abs(D.dv[j] / 100 - preco) < 0.005) ancora = Math.max(ancora, DIA_H[D.dt[j]]);
     if (!isFinite(ancora)) return null;
@@ -2940,6 +2941,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
      partir da última coleta e para na primeira coleta dele com outro preço. Encarte dura no máximo 4 dias; passou disso,
      é promoção interna e o Optimus acompanha. */
   const ENCARTE_MAX_DIAS = 4;
+  /* item volátil: DDE acima de 60 dias e a moda do próprio vencedor menor que o preço suspeito: segue o vencedor (02/12/2026) */
+  const DDE_SEGUIR = 60;
   const metaDDE = i => D.mcob && D.mcob[i] > 0 ? D.mcob[i] : DDE_META;
   /* aviso: DDE acima da meta, mas o vencedor tem o preço há 4 dias ou menos; o Optimus mantém o secundário e só avisa */
   const avisoDDE = (i, n, v, ps) => `Atenção: DDE de ${nf0.format(D.dde[i])} dias, acima da meta de cobertura de ${nf0.format(metaDDE(i))}. `
@@ -2981,6 +2984,10 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (ps && ps.dias > ENCARTE_MAX_DIAS)
         return seguir('preço persistente: promoção interna', `${nomeV} pratica ${nf2.format(venc)} desde ${ps.desde} (${ps.dias} dias, ${ps.coletas} coletas): encarte dura no máximo ${ENCARTE_MAX_DIAS} dias, então é promoção interna; segue o vencedor − 0,01`,
           { persist: ps, ddeAlto });
+      { const mp = modaConc(wk, rows);
+        if (D.dde[i] != null && D.dde[i] > DDE_SEGUIR && mp && mp.v < venc - 1e-9)
+          return seguir('DDE alto e moda do concorrente abaixo do preço', `${nomeV} parece encarte, mas o DDE é de ${nf0.format(D.dde[i])} dias (acima de ${DDE_SEGUIR}) e a moda do próprio ${nomeV} é ${nf2.format(mp.v)} (${mp.n} dias), menor que esse preço: item volátil, segue o vencedor − 0,01`,
+            { persist: ps, ddeAlto, modaVenc: mp }); }
       const sec = secundario(i, wk, fil, rows);
       /* o secundário também é conferido: cai se estiver abaixo do encarte suspeito OU fora do delta seguro da própria moda */
       let fora = null;
@@ -3026,7 +3033,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   function gravaOptimus(x){ OV.set(x.i, x.nv); OVA.set(x.i, x.na);
     OPT.set(x.i, { m: x.motivo, t: x.tipo, v: x.venc, n: x.nomeV, tp: x.tpV, dia: x.diaV, mo: x.moda, f: x.fonte, d: x.delta, lim: x.lim, ac: !!x.abaixoCusto,
       dec: x.decisao, al: x.alvoBruto, nota: x.nota, dde: x.dde ? D.dde[x.i] : null, vm: x.viaMerc, fil: x.filial, enc: x.enc || null, sec: x.sec || null, sf: x.secFora || null, mm: x.mm || null, obj: !!x.objetivo,
-      ps: x.persist || null, dA: !!x.ddeAlto, alt: x.alt ?? null, altTxt: x.altTxt || null }); calc(x.i); }
+      ps: x.persist || null, dA: !!x.ddeAlto, alt: x.alt ?? null, altTxt: x.altTxt || null, mv: x.modaVenc || null }); calc(x.i); }
   function optimusItem(i){ const a = analisar(i); if (!a) { toast('Item sem pesquisa direta: o Optimus não se aplica'); return; }
     gravaOptimus({ i, ...a, ...precoOptimus(i, a) }); salvar(); atualizar(false); if (SEL === i) { resumo(i); historico(i); } toast(`Optimus: ${a.motivo}, novo varejo R$ ${nf2.format(NV[i])}`); }
   function rodarOptimus(){
