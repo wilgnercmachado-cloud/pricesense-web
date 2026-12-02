@@ -167,7 +167,7 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None) -> 
 
     0. Corte de erro (só aqui; o histórico mostra a pesquisa como veio): margem de mercado entre -40% e +60% (com o custo
        da própria linha filial x produto) e atacado do concorrente não maior que o varejo dele.
-    1. Recorte: os últimos 3 dias de pesquisa de cada filial (HTML somado à 1067, quando houver).
+    1. Recorte: os últimos 3 dias de pesquisa do arquivo (HTML somado à 1067, quando houver), igual para todas as filiais.
     2. Para cada concorrente associado à filial, o dia mais recente de coleta do produto, de qualquer tipo, FEITA POR
        QUALQUER FILIAL (02/12/2026): a loja concorrente costuma ser coletada por várias filiais, e a coleta de uma vale
        para todas as filiais associadas a ela — a mesma conta do gráfico de concorrência. Antes só valia a coleta feita
@@ -192,13 +192,12 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None) -> 
     ok = (A["v"] > 0) & (A["dia"] > 0)
     ok &= ~((A["a"] > 0) & (A["a"] > A["v"]))                         # atacado maior que o varejo: erro de coleta
     A = {c: np.asarray(A[c])[ok] for c in cols}
-    # recorte por filial: os 3 últimos dias de pesquisa da própria filial
-    fd = np.unique((A["f"].astype(np.int64) << 32) | A["dia"].astype(np.int64))
-    ff, dd = (fd >> 32).astype(np.int64), (fd & 0xFFFFFFFF).astype(np.int64)
+    # recorte: os 3 últimos dias de pesquisa do arquivo (HTML somado à 1067), o mesmo para todas as filiais
+    dd = np.unique(A["dia"].astype(np.int64))
     corte = {}
-    for f in np.unique(ff):
-        dias_f = dd[ff == f]
-        corte[int(f)] = int(dias_f[-3]) if len(dias_f) >= 3 else int(dias_f[0])
+    if len(dd):
+        c0 = int(dd[-3]) if len(dd) >= 3 else int(dd[0])
+        corte = {int(f): c0 for f in np.unique(A["f"])}
     # concorrentes associados a cada filial: quem a filial já coletou (qualquer produto)
     pares = np.unique((A["f"].astype(np.int64) << 20) | A["k"].astype(np.int64))
     assoc = pd.DataFrame({"f": (pares >> 20).astype(np.int32), "k": (pares & 0xFFFFF).astype(np.int32)})
