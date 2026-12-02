@@ -15,9 +15,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 _HOME = components.declare_component("inicio_v2", path=_pasta_inicio())
 DESCR = {"preco_bot": ("PriceBot", "sell", "Cole preços, aplique a régua e gere a importação"),
          "promo": ("Metrics Promo", "campaign", "Valide encartes, conflitos e o calendário de campanhas"),
-         "pesquisa": ("Pesquisa de Mercado", "query_stats", "30 dias de coletas, ranking e tendência por estado"),
+         "pesquisa": ("Market Metrics", "query_stats", "Histórico de preço do mercado por filial, movimentos e quem puxa o preço"),
          "regular": ("PriceMetrics", "price_change", "Precificação regular com Optimus, aceite e importação"),
-         "biblioteca": ("Relatórios", "library_books", "Biblioteca de relatórios de mercado")}
+         "biblioteca": ("Relatórios", "library_books", "Relatórios de mercado publicados pela equipe")}
 
 
 def _tokens() -> str:

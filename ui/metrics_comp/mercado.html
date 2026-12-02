@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Market Metrics: pesquisa de mercado para o comprador (consultar e extrair preços). Tudo roda no navegador com os
-     dados que o servidor já tem; nada vem do Supabase. -->
+<!-- Market Metrics v3 (02/12/2026): grade filial x produto com o histórico de preço do mercado dia a dia e análises do
+     mercado para o comprador. Tudo roda no navegador com os dados que o servidor já tem; nada vem do Supabase. -->
 <script>
 window.__mkRender = null;
 window.addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') window.__mkRender = e.data; });
@@ -12,390 +12,500 @@ window.parent.postMessage({ isStreamlitMessage: true, type: 'streamlit:component
 *{box-sizing:border-box}
 html,body{margin:0;background:transparent;color:var(--ink);font:13px 'Geist',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 #raiz{display:flex;flex-direction:column;gap:12px;overflow:hidden}
-.num,.mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.caixa{background:var(--surface-solid);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cx{background:var(--surface-solid);border:1px solid var(--line);border-radius:16px}
 button{font:inherit;color:inherit;cursor:pointer}
-.bt{height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-solid);display:inline-flex;align-items:center;gap:7px;font-weight:500}
+svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bt{height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--surface-solid);display:inline-flex;align-items:center;gap:7px;font-weight:500;white-space:nowrap}
 .bt:hover{border-color:var(--primary);color:var(--primary)}
-.bt.pri{background:var(--primary);border-color:var(--primary);color:#fff}
-.bt.pri:hover{filter:brightness(1.08);color:#fff}
-.bt svg{width:15px;height:15px}
-/* cabeçalho */
-.cab{display:flex;align-items:center;gap:14px;padding:12px 16px}
-.cab .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary)}
-.cab .ic svg{width:20px;height:20px}
-.cab h1{margin:0;font-size:18px;letter-spacing:-.02em}
-.cab h1 b{color:var(--primary);font-weight:600}
-.cab small{display:block;color:var(--muted);margin-top:2px}
-.cab .acoes{margin-left:auto;display:flex;gap:8px}
-/* faixa rolante (lenta, para ler) */
-.faixa{position:relative;overflow:hidden;height:36px;display:flex;align-items:center;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
-.faixa .trilho{display:flex;gap:34px;white-space:nowrap;animation:rola var(--dur,120s) linear infinite;padding-left:100%}
-.faixa:hover .trilho{animation-play-state:paused}
-@keyframes rola{to{transform:translateX(-100%)}}
-.fi{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer}
-.fi .tag{font:600 10px 'Geist Mono',monospace;letter-spacing:.08em;padding:2px 7px;border-radius:6px}
-.fi .tag.enc{background:var(--amber-soft);color:var(--amber)}.fi .tag.bx{background:var(--up-soft);color:var(--up)}.fi .tag.ac{background:color-mix(in srgb,var(--down) 14%,transparent);color:var(--down)}
-.fi b{font-weight:600}.fi .mono{color:var(--ink)}.fi small{color:var(--muted)}
-/* cartões */
-.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.card{padding:14px 16px;position:relative;overflow:hidden}
-.card .t{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:500}
-.card .t i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
-.card .t i svg{width:14px;height:14px}
-.card .v{display:flex;align-items:baseline;gap:10px;margin-top:10px}
-.card .v b{font:650 24px/1 'Geist',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.card .v span{font:500 12px 'Geist Mono',monospace;color:var(--muted)}
-.card .d{margin-top:6px;color:var(--muted);font-size:12px;min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card:before{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--c);opacity:.55}
-.ctx{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;padding:0 4px}
-.ctx b{color:var(--ink)}
-.ctx button{border:0;background:none;color:var(--primary);padding:0;font-weight:500}
-/* gráficos */
-.graf{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
-.gc{padding:12px 14px 8px;position:relative;min-height:236px}
-.gc h3{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
-.gc h3 small{color:var(--muted);font-weight:400}
-.gc svg.ch{width:100%;height:190px;display:block;margin-top:6px;overflow:visible}
-.leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px;font-size:11.5px;color:var(--muted)}
-.leg span{display:inline-flex;align-items:center;gap:5px;cursor:pointer}.leg span.off{opacity:.35}
-.leg i{width:10px;height:3px;border-radius:2px;background:var(--c)}
-.rk{display:flex;flex-direction:column;gap:5px;margin-top:10px}
-.rk .l{display:grid;grid-template-columns:22px minmax(0,1fr) 120px 64px 58px;align-items:center;gap:8px;font-size:12.5px;padding:3px 4px;border-radius:8px}
-.rk .l:hover{background:var(--raised)}
-.rk .l .n{color:var(--muted);font:500 11px 'Geist Mono',monospace}
-.rk .bar{height:6px;border-radius:4px;background:var(--raised);position:relative}
-.rk .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
-.rk .bar:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--line-strong)}
-#dica{position:fixed;z-index:50;pointer-events:none;background:var(--surface-solid);border:1px solid var(--line);border-radius:10px;padding:8px 10px;
-  box-shadow:0 12px 28px -12px rgba(2,6,23,.45);font-size:12px;opacity:0;transition:opacity .1s;min-width:150px}
-#dica.on{opacity:1}
-#dica .dt{font-weight:600;margin-bottom:5px}
-#dica .li{display:flex;align-items:center;gap:7px;justify-content:space-between}
-#dica .li span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
-#dica .li i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-#dica .li b{font-family:'Geist Mono',monospace;font-weight:600}
-/* tabela */
-.tab{display:flex;flex-direction:column;min-height:0;flex:1}
-.barra{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.barra input{height:34px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;min-width:280px;font:inherit}
+.bt.pri{background:var(--primary);border-color:var(--primary);color:#fff}.bt.pri:hover{filter:brightness(1.08);color:#fff}
+/* topo */
+.topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:10px;min-width:0}
+.marca .logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 8px 18px -10px var(--primary)}
+.marca .logo svg{width:16px;height:16px}
+.marca h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.03em;white-space:nowrap}.marca h1 span{color:var(--primary)}
+.marca small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.topo .acoes{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+/* indicadores */
+.kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.k{padding:12px 14px;position:relative;overflow:hidden}
+.k .t{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.k .t i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.k b{display:block;font:650 22px/1.15 'Geist',sans-serif;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.k small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k .spk{position:absolute;right:10px;top:12px;width:84px;height:28px;opacity:.9}
+/* análises */
+.an{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ac{padding:12px 14px;min-height:248px;display:flex;flex-direction:column;min-width:0}
+.ac h3{margin:0;font-size:13px;font-weight:620;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:nowrap}
+.ac h3 small{white-space:normal}
+.ac h3 small{color:var(--muted);font-weight:400;font-size:11.5px}
+.ac .corpo{flex:1;min-height:0;margin-top:8px;position:relative}
+.ac svg.ch{width:100%;height:100%;display:block;overflow:visible}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin-top:4px}
+.leg span{display:inline-flex;align-items:center;gap:5px}.leg i{width:12px;height:3px;border-radius:2px;background:var(--c)}
+.lb{display:flex;flex-direction:column;gap:3px;overflow:auto;max-height:200px;padding-right:2px}
+.lb .l{display:grid;grid-template-columns:18px minmax(0,1fr) 64px 46px;gap:8px;align-items:center;padding:5px 6px;border-radius:9px;cursor:pointer}
+.lb .l:hover{background:var(--raised)}.lb .l.on{background:var(--primary-soft);color:var(--primary)}
+.lb .n{font:600 10.5px 'Geist Mono',monospace;color:var(--faint)}
+.lb .nm{min-width:0}.lb .nm b{display:block;font-size:12.3px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .nm small{display:block;font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .bar{height:6px;border-radius:4px;background:var(--raised);overflow:hidden}.lb .bar i{display:block;height:100%;border-radius:4px;background:var(--primary)}
+.lb .pc{text-align:right;font:600 11.5px 'Geist Mono',monospace}
+.mv{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border-radius:9px;cursor:pointer}
+.mv:hover{background:var(--raised)}
+.mv .d{font:650 11.5px 'Geist Mono',monospace;padding:3px 0;border-radius:7px;text-align:center}
+.mv .d.dn{background:var(--up-soft);color:var(--up)}.mv .d.up{background:color-mix(in srgb,var(--down) 13%,transparent);color:var(--down)}
+.mv b{display:block;font-size:12.2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv small{display:block;font-size:10.8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv .p{text-align:right;font:500 11.5px 'Geist Mono',monospace;white-space:nowrap}.mv .p s{color:var(--faint)}
+.vz{color:var(--muted);font-size:12px;padding:18px 4px}
+/* grade */
+.gb{display:flex;flex-direction:column;min-height:0;flex:1}
+.tools{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tools input{height:34px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;min-width:260px;font:inherit}
+.tools input:focus{outline:2px solid var(--primary);outline-offset:-1px}
 .chip{height:30px;padding:0 11px;border-radius:15px;border:1px solid var(--line);background:none;font-size:12px;display:inline-flex;align-items:center;gap:6px}
 .chip.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
-.chip em{font-style:normal;font:600 11px 'Geist Mono',monospace;color:var(--muted)}
-.barra .info{margin-left:auto;color:var(--muted);font-size:12px}
-.rol{overflow:auto;flex:1;min-height:0}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
-th{position:sticky;top:0;z-index:2;background:var(--surface-solid);color:var(--muted);font-weight:500;font-size:11.5px;text-align:right;padding:8px 10px;
-  border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
-th:first-child{text-align:left}
-th.gr{border-bottom:0;text-align:center;color:var(--ink);font-weight:600;cursor:default;padding-bottom:0}
-th.ord{color:var(--primary)}
-td{padding:7px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);text-align:right;white-space:nowrap}
-td:first-child{text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis}
-td.c{color:var(--muted);text-align:left;max-width:170px;overflow:hidden;text-overflow:ellipsis}
-td.dt{color:var(--muted);font-size:11.5px}
-tr.p{cursor:pointer}tr.p:hover td{background:var(--raised)}
-tr.p.sel td{background:var(--primary-soft)}
-tr.p.sel td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
-tr.u td{background:color-mix(in srgb,var(--raised) 60%,transparent)}tr.u td:first-child{padding-left:30px}
-tr.f td{font-size:12px}tr.f td:first-child{padding-left:52px;color:var(--muted)}
-.car{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:5px;color:var(--muted);transition:transform .15s}
-.car.ab{transform:rotate(90deg);color:var(--primary)}
-.car svg{width:12px;height:12px}
-.v{font-weight:600}.vd{color:var(--up)}.vm{color:var(--down)}.en{color:var(--amber)}
-.mt{color:var(--muted)}
-.mais{display:block;margin:10px auto 14px}
+.chip em{font-style:normal;font:600 11px 'Geist Mono',monospace;color:var(--muted)}.chip.on em{color:inherit}
+.chip.x{border-style:dashed}
+.tools .cnt{margin-left:auto;color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.leg2{display:inline-flex;align-items:center;gap:5px}.leg2 i{width:10px;height:10px;border-radius:3px;margin-left:6px}
+.leg2 i.g{background:color-mix(in srgb,var(--up) 30%,transparent)}.leg2 i.r{background:color-mix(in srgb,var(--down) 30%,transparent)}.leg2 i.p{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+#scroll{overflow:auto;flex:1;min-height:0;position:relative}
+.hdr,.row{display:grid;grid-template-columns:var(--cols);min-width:max-content}
+.hdr{position:sticky;top:0;z-index:3;background:var(--surface-solid);border-bottom:1px solid var(--line)}
+.hdr>div{padding:7px 8px;font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap;text-align:right;cursor:pointer;user-select:none;line-height:1.25}
+.hdr>div.l{text-align:left}.hdr>div.o{color:var(--primary)}
+.hdr>div.d{text-align:center;font-family:'Geist Mono',monospace;font-size:10.5px}
+.hdr>div.d.hj{color:var(--primary);font-weight:650}
+.hdr>div small{display:block;font-size:9.5px;color:var(--faint)}
+.row{height:34px;grid-template-rows:34px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);cursor:pointer}
+.row:hover>div{background:var(--raised)}
+.row.sel>div{background:var(--primary-soft)}.row.sel>div:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+.row>div{height:34px;min-height:0;padding:0 8px;display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;overflow:hidden;font-size:12.3px;background:var(--surface-solid)}
+.row>div.l{justify-content:flex-start;text-overflow:ellipsis}
+.row>div.l span{overflow:hidden;text-overflow:ellipsis}
+.st{position:sticky;z-index:2}.hdr>.st{z-index:4;background:var(--surface-solid)}
+.st0{left:0}.st1{left:var(--w0)}
+.st1{box-shadow:6px 0 8px -8px rgba(15,23,42,.35)}
+.mt{color:var(--muted)}.vd{color:var(--up)}.vm{color:var(--down)}.am{color:var(--amber)}
+.cv{display:inline-grid;place-items:center;width:20px;height:18px;border-radius:5px;font:650 10.5px 'Geist Mono',monospace}
+.cv.A{background:var(--up-soft);color:var(--up)}.cv.B{background:var(--primary-soft);color:var(--primary)}.cv.C{background:var(--raised);color:var(--muted)}
+.tp{font-size:10.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* células de dia: mapa de calor frente ao nosso PDV */
+.row>div.dc{justify-content:center;font:500 11.3px 'Geist Mono',monospace;position:relative;border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+.dc.ab{color:var(--down);background:color-mix(in srgb,var(--down) var(--a,8%),var(--surface-solid)) !important}
+.dc.ac{color:var(--up);background:color-mix(in srgb,var(--up) var(--a,8%),var(--surface-solid)) !important}
+.dc.eq{color:var(--ink)}
+.dc.pr::after{content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--amber)}
+.dc.mu{font-weight:700}
+.sp{width:92px;height:22px}
+/* gaveta do item */
+#gav{position:fixed;top:0;right:0;bottom:0;width:min(720px,96vw);z-index:40;transform:translateX(105%);transition:transform .22s ease;
+  background:var(--surface-solid);border-left:1px solid var(--line);box-shadow:-24px 0 48px -28px rgba(2,6,23,.45);display:flex;flex-direction:column}
+#gav.on{transform:none}
+#gav .gh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+#gav .gh h2{margin:0;font-size:16px;font-weight:650;letter-spacing:-.02em;line-height:1.25}
+#gav .gh small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+#gav .gh .x{margin-left:auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:none;display:grid;place-items:center}
+#gav .gb2{padding:12px 18px 18px;overflow:auto;flex:1}
+.gk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gk div{border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+.gk span{display:block;font-size:11px;color:var(--muted)}.gk b{font:650 16px 'Geist Mono',monospace}.gk small{display:block;font-size:10.8px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gch{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.gch svg{width:100%;height:260px;display:block;overflow:visible}
+.lt{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.lt div{display:flex;gap:9px;font-size:12.5px;line-height:1.45}
+.lt div::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;margin-top:7px;background:var(--c,var(--primary))}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-left:auto}
+.seg button{border:0;background:none;padding:4px 10px;font-size:11.5px}.seg button.on{background:var(--primary);color:#fff}
+#dica{position:fixed;z-index:60;pointer-events:none;background:var(--surface-solid);border:1px solid var(--line);border-radius:10px;padding:8px 10px;
+  box-shadow:0 12px 28px -12px rgba(2,6,23,.45);font-size:12px;opacity:0;transition:opacity .1s;min-width:160px;max-width:320px}
+#dica.on{opacity:1}#dica .dt{font-weight:600;margin-bottom:5px}
+#dica .li{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#dica .li span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}#dica .li i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+#dica .li b{font-family:'Geist Mono',monospace;font-weight:600}
 .vazio{padding:40px;text-align:center;color:var(--muted)}
-.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface-solid);padding:9px 16px;border-radius:10px;font-size:12.5px;transition:.2s;z-index:60}
+.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--surface-solid);padding:9px 16px;border-radius:10px;font-size:12.5px;transition:.2s;z-index:70}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-@media (max-width:1200px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.graf{grid-template-columns:1fr}}
+@media (max-width:1250px){.an{grid-template-columns:1fr 1fr}.an .ac:first-child{grid-column:1 / -1}.kp{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
-</head><body><div id="raiz"><div class="vazio">Carregando a pesquisa…</div></div><div id="dica"></div><div class="toast" id="toast"></div>
+</head><body><div id="raiz"><div class="vazio">Carregando a pesquisa…</div></div><div id="gav"></div><div id="dica"></div><div class="toast" id="toast"></div>
 <script src="xlsx.mini.min.js" async></script>
 <script>
 (() => {
-const ST = { send(type, x){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, x || {}), '*'); },
-             altura(h){ this.send('streamlit:setFrameHeight', { height: h }); } };
+const ST = { send(type, x){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, x || {}), '*'); }, altura(h){ this.send('streamlit:setFrameHeight', { height: h }); } };
 const P_ = {
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/>',
   moda: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>', baixo: '<path d="m3 7 7 7 4-4 7 7"/><path d="M14 17h7v-7"/>',
-  hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>', enc: '<path d="M3 11 21 4l-4 17-5-7-9-3Z"/>',
-  nos: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-  xls: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>', seta: '<path d="m9 18 6-6-6-6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>' };
-const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P_[n]}</svg>`;
+  xls: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', grade: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>' };
+const ic = n => `<svg class="i" viewBox="0 0 24 24">${P_[n]}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), nf0 = new Intl.NumberFormat('pt-BR'),
+const nf2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), nf0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }),
       nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const rs = c => c > 0 ? nf2.format(c / 100) : '–';                  /* centavos -> "12,34" */
-const R$ = c => c > 0 ? 'R$ ' + nf2.format(c / 100) : '–';
+const rs = v => v > 0 ? nf2.format(v) : '–';                       /* reais */
+const rc = c => c > 0 ? nf2.format(c / 100) : '–';                 /* centavos */
 const pct = x => (x > 0 ? '+' : '') + nf1.format(x * 100) + '%';
 const CORES = ['#2D4BFF', '#E8590C', '#0CA678', '#AE3EC9', '#F59F00', '#1098AD', '#E03131', '#5C7CFA', '#94D82D', '#868E96'];
-let D = null, N = 0, SEL = -1, ABERTOS = new Set(), ABERTOS_U = new Set(), ORD = { c: 'col', d: -1 }, BUSCA = '', CHIPS = new Set(), LIM = 400, ESCONDIDAS = new Set();
-let IDX_E = {}, IDX_F = {}, IDX_S = {};
+const TIPO = { 0: 'regular', 1: 'promoção', 2: 'encarte', 3: 'mídia', 4: 'ponto extra', 5: 'validade', 6: 'outro' };
 const $ = id => document.getElementById(id);
-const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); };
+const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
+const tit = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
+const semCod = s => String(s || '').replace(/^\d+\s*-\s*/, '');
+const loja = k => k >= 0 ? tit(semCod(D.K[k]).split(' - ').slice(0, 2).join(' · ')) : '';
+const band = k => k >= 0 ? tit(D.KE[k] || semCod(D.K[k]).split(' - ')[0]) : '';
 
-/* ---------- dados ---------- */
+let D = null, N = 0, T = 0, G = [], ULT = [], L = [], SEL = -1, ORD = { c: 'venda', d: -1 }, BUSCA = '', CH = new Set(), KF = -1, ESC = new Set(), MODO = 'v';
+let OUR = {}, FK = {}, CK = {}, MOVS = [], MOV_R = new Set();
+const RH = 34;
+
 async function abrir(b64){
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
+
+/* ---------- índices ---------- */
 function indexar(){
-  N = D.p.nome.length; IDX_E = {}; IDX_F = {}; IDX_S = {};
-  D.e.p.forEach((p, i) => (IDX_E[p] = IDX_E[p] || []).push(i));
-  if (D.f) D.f.p.forEach((p, i) => { if (p < 0) return; const k = p + '|' + D.f.uf[i]; (IDX_F[k] = IDX_F[k] || []).push(i); });
-  D.s.p.forEach((p, i) => (IDX_S[p] = IDX_S[p] || []).push(i));
-  D.nossoDia = {}; D.o.p.forEach((p, i) => (D.nossoDia[p] = D.nossoDia[p] || {})[D.o.t[i]] = D.o.v[i]);
+  N = D.r.f.length; T = D.T.length; G = Array.from({ length: N }, () => ({}));
+  const g = D.g; for (let j = 0; j < g.r.length; j++) G[g.r[j]][g.t[j]] = j;
+  ULT = new Int32Array(N).fill(-1); for (let r = 0; r < N; r++) { let u = -1; for (const t in G[r]) if (+t > u) u = +t; ULT[r] = u; }
+  OUR = {}; for (let j = 0; j < D.o.p.length; j++) { const k = D.o.p[j] + '|' + D.o.u[j]; (OUR[k] = OUR[k] || {})[D.o.t[j]] = D.o.v[j]; }
+  FK = {}; for (let j = 0; j < D.fk.f.length; j++) if (D.fk.k[j] >= 0) (FK[D.fk.f[j]] = FK[D.fk.f[j]] || new Set()).add(D.fk.k[j]);
+  CK = {}; const c = D.c; for (let j = 0; j < c.p.length; j++) (CK[c.p[j] + '|' + c.u[j]] = CK[c.p[j] + '|' + c.u[j]] || []).push(j);
+  movimentos();
 }
-const M = (c, i) => D.m[c][i], E = (c, i) => D.e[c][i];
-const conc = k => k >= 0 ? (D.K[k] || '') : '', dia = t => t >= 0 ? (D.T[t] || '') : '';
-const nossoC = i => D.p.vm[i] > 0 ? Math.round(D.p.vm[i] * 100) : -1;
+const cel = (r, t) => { const j = G[r][t]; return j === undefined ? null : j; };
+const ip = r => D.r.vm[r] > 0 && D.r.mk[r] > 0 ? D.r.vm[r] / D.r.mk[r] : -1;
+const margem = r => D.r.vm[r] > 0 && D.r.cu[r] > 0 ? (D.r.vm[r] - D.r.cu[r]) / D.r.vm[r] : null;
+const promoTipo = s => /^5|^6|PROMO|PONTO/i.test(String(s || ''));
+
+/* ---------- movimentos: última mudança de preço de cada loja nos 3 últimos dias de pesquisa ---------- */
+function movimentos(){
+  const c = D.c, dias = [...new Set(c.t)].sort((a, b) => b - a).slice(0, 3), corte = dias.length ? Math.min(...dias) : T;
+  const por = {};
+  for (let j = 0; j < c.p.length; j++) { if (![0, 1, 4].includes(c.tp[j])) continue; const k = c.p[j] + '|' + c.u[j] + '|' + c.k[j]; (por[k] = por[k] || []).push(j); }
+  const linhasDe = {}; for (let r = 0; r < N; r++) (linhasDe[D.r.p[r] + '|' + D.r.u[r]] = linhasDe[D.r.p[r] + '|' + D.r.u[r]] || []).push(r);
+  MOVS = [];
+  for (const k in por) { const l = por[k].sort((a, b) => c.t[a] - c.t[b]); if (l.length < 2) continue;
+    const j1 = l[l.length - 1]; if (c.t[j1] < corte) continue;
+    let j0 = -1; for (let q = l.length - 2; q >= 0; q--) if (c.v[l[q]] !== c.v[j1]) { j0 = l[q]; break; } else if (c.t[l[q]] < c.t[j1] - 6) break;
+    if (j0 < 0) continue; const var_ = c.v[j1] / c.v[j0] - 1; if (Math.abs(var_) < .03) continue;
+    const rows = (linhasDe[c.p[j1] + '|' + c.u[j1]] || []).filter(r => FK[D.r.f[r]] && FK[D.r.f[r]].has(c.k[j1]));
+    if (!rows.length) continue;
+    const venda = rows.reduce((s, r) => s + Math.max(0, D.r.venda[r]), 0);
+    MOVS.push({ p: c.p[j1], u: c.u[j1], k: c.k[j1], t: c.t[j1], t0: c.t[j0], v0: c.v[j0], v1: c.v[j1], tp: c.tp[j1], d: var_, rows, venda }); }
+  MOVS.sort((a, b) => b.venda * Math.abs(b.d) - a.venda * Math.abs(a.d));
+  MOV_R = new Set(); MOVS.forEach(m => m.rows.forEach(r => MOV_R.add(r)));
+}
 
 /* ---------- filtro e ordem ---------- */
-function linhas(){
-  const q = BUSCA.toLowerCase(); let L = [];
-  for (let i = 0; i < N; i++) {
-    if (q && !(D.p.nome[i].toLowerCase().includes(q) || D.p.dep[i].toLowerCase().includes(q) || D.p.cat[i].toLowerCase().includes(q))) continue;
-    if (CHIPS.has('enc') && !(M('ev', i) > 0)) continue;
-    if (CHIPS.has('bx') && !(M('rv', i) > 0 && M('mv', i) > 0 && M('rv', i) < M('mv', i) * .95)) continue;
-    if (CHIPS.has('ac') && !(nossoC(i) > 0 && M('rv', i) > 0 && nossoC(i) > M('rv', i))) continue;
-    if (CHIPS.has('cesta') && !D.p.cesta[i]) continue;
-    L.push(i); }
-  const val = i => ORD.c === 'nome' ? D.p.nome[i] : ORD.c === 'nos' ? nossoC(i) : ORD.c === 'dif' ? difMenor(i) : ORD.c === 'venda' ? D.p.venda[i] : M(ORD.c, i);
-  L.sort((a, b) => { const x = val(a), y = val(b); if (typeof x === 'string') return ORD.d * x.localeCompare(y);
-    if (x < 0 && y >= 0) return 1; if (y < 0 && x >= 0) return -1; return ORD.d * (x - y); });
-  return L; }
-const difMenor = i => nossoC(i) > 0 && M('rv', i) > 0 ? nossoC(i) / M('rv', i) - 1 : -9;
+function filtrar(){
+  const q = BUSCA.toLowerCase(); L = [];
+  for (let r = 0; r < N; r++) {
+    if (q && !(D.prod[D.r.p[r]].toLowerCase().includes(q) || D.fil[D.r.f[r]].toLowerCase().includes(q) || D.r.cat[r].toLowerCase().includes(q))) continue;
+    if (CH.has('acima') && !(ip(r) > 1.0005)) continue;
+    if (CH.has('modab') && !(D.r.vm[r] > 0 && D.r.mo[r] > 0 && D.r.vm[r] < D.r.mo[r] * .97)) continue;
+    if (CH.has('promo') && !(ULT[r] >= 0 && [1, 4].includes(D.g.tp[G[r][ULT[r]]]))) continue;
+    if (CH.has('mov') && !MOV_R.has(r)) continue;
+    if (CH.has('semp') && ULT[r] >= 0) continue;
+    if (KF >= 0 && D.r.kv[r] !== KF) continue;
+    L.push(r); }
+  const v = r => { const c = ORD.c;
+    if (c === 'fil') return D.fil[D.r.f[r]]; if (c === 'prod') return D.prod[D.r.p[r]]; if (c === 'ip') return ip(r); if (c === 'mg') { const m = margem(r); return m === null ? -9 : m; }
+    if (c[0] === 'd') { const j = cel(r, +c.slice(1)); return j === null ? -1 : D.g.v[j]; }
+    return D.r[c] ? D.r[c][r] : 0; };
+  L.sort((a, b) => { const x = v(a), y = v(b); if (typeof x === 'string') return ORD.d * x.localeCompare(y); if (x < 0 && y >= 0) return 1; if (y < 0 && x >= 0) return -1; return ORD.d * (x - y); });
+}
 
-/* ---------- desenho ---------- */
+/* ---------- montar ---------- */
 function montar(){
   $('raiz').innerHTML = `
-  <div class="caixa cab"><span class="ic">${ic('radar')}</span><div><h1>Market <b>Metrics</b></h1>
-    <small id="escopo"></small></div><div class="acoes">
-    <button class="bt" id="xP">${ic('xls')}Extrair produtos e estados</button>
-    <button class="bt pri" id="xF">${ic('xls')}Extrair por filial</button></div></div>
-  <div class="caixa faixa"><div class="trilho" id="trilho"></div></div>
-  <div class="ctx" id="ctx"></div>
-  <div class="cards" id="cards"></div>
-  <div class="graf"><div class="caixa gc"><h3 id="gT"></h3><svg class="ch" id="gL"></svg><div class="leg" id="gLeg"></div></div>
-    <div class="caixa gc"><h3>Concorrentes <small id="rkSub"></small></h3><div class="rk" id="rk"></div></div></div>
-  <div class="caixa tab"><div class="barra"><input id="busca" type="search" placeholder="Buscar produto, departamento ou categoria">
-    <button class="chip" data-ch="enc">Com encarte <em id="nEnc"></em></button>
-    <button class="chip" data-ch="bx">Menor abaixo da moda (−5%) <em id="nBx"></em></button>
-    <button class="chip" data-ch="ac">Nosso preço acima do menor <em id="nAc"></em></button>
-    <button class="chip" data-ch="cesta">Só cesta</button>
-    <span class="info" id="info"></span></div><div class="rol" id="rol"></div></div>`;
-  $('busca').oninput = e => { BUSCA = e.target.value; LIM = 400; tabela(); };
-  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = b.dataset.ch; CHIPS.has(c) ? CHIPS.delete(c) : CHIPS.add(c); b.classList.toggle('on'); LIM = 400; tabela(); });
-  $('xP').onclick = extrairProdutos; $('xF').onclick = extrairFiliais;
-  $('rol').addEventListener('click', clique);
-}
-function escopo(){
-  const col = D.m.col.reduce((a, b) => a + Math.max(0, b), 0);
-  $('escopo').textContent = `${D.ufs.map(u => u.split(' - ')[0]).join(', ')} · ${nf0.format(N)} produtos · ${nf0.format(col)} coletas · ${D.T[0] || ''} a ${D.T[D.T.length - 1] || ''}`;
-  let n = [0, 0, 0]; for (let i = 0; i < N; i++) { if (M('ev', i) > 0) n[0]++; if (M('rv', i) > 0 && M('mv', i) > 0 && M('rv', i) < M('mv', i) * .95) n[1]++;
-    if (nossoC(i) > 0 && M('rv', i) > 0 && nossoC(i) > M('rv', i)) n[2]++; }
-  $('nEnc').textContent = nf0.format(n[0]); $('nBx').textContent = nf0.format(n[1]); $('nAc').textContent = nf0.format(n[2]);
-}
-
-/* ---------- faixa rolante: encartes recentes, maiores quedas e onde estamos acima ---------- */
-function faixa(){
-  const ult = D.T.length - 1, itens = [];
-  for (let i = 0; i < N; i++) {
-    if (M('ev', i) > 0 && M('et', i) >= ult - 3) itens.push([0, M('mv', i) > 0 ? 1 - M('ev', i) / M('mv', i) : 0, i]);
-    if (M('rv', i) > 0 && M('mv', i) > 0 && M('rv', i) < M('mv', i) * .92) itens.push([1, 1 - M('rv', i) / M('mv', i), i]);
-    if (nossoC(i) > 0 && M('rv', i) > 0 && nossoC(i) > M('rv', i) * 1.05) itens.push([2, nossoC(i) / M('rv', i) - 1, i]); }
-  const pega = tipo => itens.filter(x => x[0] === tipo).sort((a, b) => b[1] - a[1] || D.p.venda[b[2]] - D.p.venda[a[2]]).slice(0, 12);
-  const mix = []; const g = [pega(0), pega(1), pega(2)]; for (let k = 0; k < 12; k++) g.forEach(l => l[k] && mix.push(l[k]));
-  const nome = i => esc(D.p.nome[i].replace(/^\d+\s*-\s*/, ''));
-  const html = mix.map(([t, x, i]) => t === 0
-      ? `<span class="fi" data-p="${i}"><span class="tag enc">ENCARTE</span><b>${nome(i)}</b><span class="mono">${R$(M('ev', i))}</span><small>${esc(conc(M('ek', i)))} · ${dia(M('et', i))}${M('mv', i) > 0 ? ` · ${pct(M('ev', i) / M('mv', i) - 1)} vs moda` : ''}</small></span>`
-      : t === 1 ? `<span class="fi" data-p="${i}"><span class="tag bx">ABAIXO DA MODA</span><b>${nome(i)}</b><span class="mono">${R$(M('rv', i))}</span><small>${esc(conc(M('rk', i)))} · ${pct(-x)} vs moda ${R$(M('mv', i))}</small></span>`
-      : `<span class="fi" data-p="${i}"><span class="tag ac">ESTAMOS ACIMA</span><b>${nome(i)}</b><span class="mono">${R$(nossoC(i))}</span><small>menor ${R$(M('rv', i))} no ${esc(conc(M('rk', i)))} · ${pct(x)}</small></span>`).join('');
-  $('trilho').innerHTML = html || '<span class="fi"><small>Sem destaques no recorte escolhido.</small></span>';
-  $('trilho').style.setProperty('--dur', Math.max(70, mix.length * 7) + 's');           /* ~7 s por item: dá para ler */
-  $('trilho').onclick = e => { const f = e.target.closest('[data-p]'); if (f) selecionar(+f.dataset.p, true); };
+  <div class="topo"><div class="marca"><span class="logo">${ic('radar').replace('class="i"', 'class="i" style="width:16px;height:16px"')}</span><div><h1>Market <span>Metrics</span></h1><small id="escopo"></small></div></div>
+    <div class="acoes"><button class="bt" id="xModa">${ic('moda')}Extrair moda</button><button class="bt" id="xRec">${ic('baixo')}Extrair menor recente</button>
+      <button class="bt pri" id="xGrade">${ic('grade')}Extrair grade com histórico</button></div></div>
+  <div class="kp" id="kp"></div>
+  <div class="an">
+    <div class="cx ac"><h3>Pulso do mercado <small id="puSub">menor preço do dia frente à moda de cada item (100 = moda) e o nosso IP</small></h3><div class="corpo"><svg class="ch" id="pulso"></svg></div><div class="leg" id="puLeg"></div></div>
+    <div class="cx ac"><h3>Quem puxa o preço <small>lojas que dão o menor preço recente</small></h3><div class="corpo"><div class="lb" id="lider"></div></div></div>
+    <div class="cx ac"><h3>Movimentos <small>mudanças de preço nos 3 últimos dias de pesquisa</small></h3><div class="corpo"><div class="lb" id="movs"></div></div></div>
+  </div>
+  <div class="cx gb"><div class="tools"><input id="q" type="search" placeholder="Buscar produto, filial ou categoria">
+    <button class="chip" data-ch="acima">Acima do mercado <em id="nAcima"></em></button>
+    <button class="chip" data-ch="modab">Abaixo da moda <em id="nModab"></em></button>
+    <button class="chip" data-ch="promo">Mercado em promoção <em id="nPromo"></em></button>
+    <button class="chip" data-ch="mov">Mudou nos 3 dias <em id="nMov"></em></button>
+    <button class="chip" data-ch="semp">Sem pesquisa <em id="nSemp"></em></button>
+    <span id="kfChip"></span><span class="cnt"><span id="cnt"></span> · <span class="leg2"><i class="g"></i>mercado acima do nosso PDV <i class="r"></i>abaixo <i class="p"></i>promoção</span></span></div>
+    <div id="scroll" tabindex="0"><div class="hdr" id="hdr"></div><div id="corpo"></div></div></div>`;
+  $('q').oninput = e => { BUSCA = e.target.value; tudo(false); };
+  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = b.dataset.ch; CH.has(c) ? CH.delete(c) : CH.add(c); b.classList.toggle('on'); tudo(false); });
+  $('xModa').onclick = () => extrair('moda'); $('xRec').onclick = () => extrair('rec'); $('xGrade').onclick = () => extrair('grade');
+  $('scroll').addEventListener('scroll', () => linhas(false), { passive: true });
+  $('corpo').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) abrirItem(+r.dataset.r); });
+  $('corpo').addEventListener('mousemove', dicaCel); $('corpo').addEventListener('mouseleave', () => $('dica').classList.remove('on'));
+  $('hdr').addEventListener('click', e => { const h = e.target.closest('[data-o]'); if (!h) return; const c = h.dataset.o;
+    ORD = ORD.c === c ? { c, d: -ORD.d } : { c, d: ['fil', 'prod'].includes(c) ? 1 : -1 }; tudo(false); });
 }
 
-/* ---------- cartões: produto clicado ou média dos produtos filtrados ---------- */
-function cartoes(){
-  const L = SEL >= 0 ? [SEL] : linhas();
-  const media = c => { let s = 0, n = 0; for (const i of L) { const v = c(i); if (v > 0) { s += v; n++; } } return n ? s / n : -1; };
-  const um = SEL >= 0, i = SEL;
-  $('ctx').innerHTML = um ? `Produto selecionado: <b>${esc(D.p.nome[i])}</b> <button id="limpaSel">${ic('x').replace('<svg', '<svg width="12" height="12"')} ver média</button>`
-                          : `Média de <b>${nf0.format(L.length)}</b> produtos no filtro · clique num produto para ver os preços dele`;
-  if ($('limpaSel')) $('limpaSel').onclick = () => selecionar(-1);
-  const card = (t, n, c, v, a, d) => `<div class="caixa card" style="--c:${c}"><div class="t"><i>${ic(n)}</i>${t}</div>
-     <div class="v"><b>${v}</b>${a ? `<span>atac. ${a}</span>` : ''}</div><div class="d">${d || '&nbsp;'}</div></div>`;
-  const ip = um ? (nossoC(i) > 0 && M('rv', i) > 0 ? nossoC(i) / M('rv', i) * 100 : -1) : media(j => nossoC(j) > 0 && M('rv', j) > 0 ? nossoC(j) / M('rv', j) * 100 : -1);
-  $('cards').innerHTML = [
-    card('Preço moda', 'moda', 'var(--primary)', R$(um ? M('mv', i) : media(j => M('mv', j))), rs(um ? M('ma', i) : media(j => M('ma', j))),
-         um ? `repetiu em ${nf0.format(M('fq', i))} dias de coleta` : 'média das modas'),
-    card('Menor preço recente', 'baixo', 'var(--up)', R$(um ? M('rv', i) : media(j => M('rv', j))), rs(um ? M('ra', i) : media(j => M('ra', j))),
-         um ? `${esc(conc(M('rk', i)))} · ${dia(M('rt', i))}` : 'última coleta de cada concorrente'),
-    card('Menor histórico', 'hist', '#7A3FD1', R$(um ? M('hv', i) : media(j => M('hv', j))), rs(um ? M('ha', i) : media(j => M('ha', j))),
-         um ? `${esc(conc(M('hk', i)))} · ${dia(M('ht', i))}` : `menor preço de ${D.T[0] || ''} a ${D.T[D.T.length - 1] || ''}`),
-    card('Preço de encarte', 'enc', 'var(--amber)', R$(um ? M('ev', i) : media(j => M('ev', j))), '',
-         um ? (M('ev', i) > 0 ? `${esc(conc(M('ek', i)))} · ${dia(M('et', i))}` : 'sem encarte no período') : 'média dos produtos com encarte'),
-    card('Nosso preço', 'nos', 'var(--down)', R$(um ? nossoC(i) : media(nossoC)), '',
-         ip > 0 ? `IP ${nf1.format(ip)} (nosso ÷ menor recente)` : '')].join('');
+/* ---------- indicadores ---------- */
+function indicadores(){
+  let sv = 0, si = 0, nIp = 0, acima = 0, promo = 0, comP = 0;
+  for (const r of L) { const x = ip(r); if (x > 0) { const w = Math.max(1, D.r.venda[r]); sv += w; si += w * x; nIp++; if (x > 1.0005) acima++; }
+    if (ULT[r] >= 0) { comP++; if ([1, 4].includes(D.g.tp[G[r][ULT[r]]])) promo++; } }
+  const quedas = MOVS.filter(m => m.d < 0).length, altas = MOVS.length - quedas;
+  const k = (t, c, v, s) => `<div class="cx k" style="--c:${c}"><div class="t"><i></i>${t}</div><b>${v}</b><small>${s}</small></div>`;
+  $('kp').innerHTML = [
+    k('Itens na grade', 'var(--primary)', nf0.format(L.length), `${nf0.format(new Set(L.map(r => D.r.p[r])).size)} produtos em ${nf0.format(new Set(L.map(r => D.r.f[r])).size)} filiais`),
+    k('IP ponderado pela venda', si / sv > 1.0005 ? 'var(--down)' : 'var(--up)', sv ? nf1.format(si / sv * 100) : '–', 'nosso PDV ÷ menor preço recente'),
+    k('Acima do mercado', 'var(--down)', nIp ? nf1.format(acima / nIp * 100) + '%' : '–', `${nf0.format(acima)} itens com PDV acima do menor recente`),
+    k('Mercado em promoção', 'var(--amber)', comP ? nf1.format(promo / comP * 100) + '%' : '–', 'o menor preço mais recente é promoção ou ponto extra'),
+    k('Movimentos em 3 dias', 'var(--primary)', `${nf0.format(quedas)}↓ ${nf0.format(altas)}↑`, 'lojas que mudaram o preço em 3% ou mais')].join('');
+  let n = { acima: 0, modab: 0, promo: 0, mov: 0, semp: 0 };
+  for (let r = 0; r < N; r++) { if (ip(r) > 1.0005) n.acima++; if (D.r.vm[r] > 0 && D.r.mo[r] > 0 && D.r.vm[r] < D.r.mo[r] * .97) n.modab++;
+    if (ULT[r] >= 0 && [1, 4].includes(D.g.tp[G[r][ULT[r]]])) n.promo++; if (MOV_R.has(r)) n.mov++; if (ULT[r] < 0) n.semp++; }
+  $('nAcima').textContent = nf0.format(n.acima); $('nModab').textContent = nf0.format(n.modab); $('nPromo').textContent = nf0.format(n.promo);
+  $('nMov').textContent = nf0.format(n.mov); $('nSemp').textContent = nf0.format(n.semp);
 }
 
-/* ---------- gráfico de linhas: preço por bandeira (produto) ou índice vs moda (média) ---------- */
-function grafico(){
-  const svg = $('gL'), W = svg.clientWidth || 700, H = 190, pl = 46, pr = 12, pt = 10, pb = 22, T = D.T.length;
-  const X = t => pl + (W - pl - pr) * (T > 1 ? t / (T - 1) : .5);
-  let series = [], titulo, fmt, ref = null;
-  if (SEL >= 0) {
-    const i = SEL, por = {};
-    for (const k of IDX_S[i] || []) (por[D.s.b[k]] = por[D.s.b[k]] || {})[D.s.t[k]] = D.s.v[k];
-    series = Object.keys(por).map(b => ({ nome: D.B[b], cor: CORES[b % CORES.length], pts: por[b] }));
-    if (D.nossoDia[i]) series.push({ nome: 'Nosso preço', cor: 'var(--ink)', pts: D.nossoDia[i], grossa: 1 });
-    ref = M('mv', i) > 0 ? { v: M('mv', i), nome: 'Moda ' + R$(M('mv', i)) } : null;
-    titulo = `Histórico de preço · ${esc(D.p.nome[i])}`; fmt = v => R$(v);
-  } else {
-    const L = new Set(linhas()), soma = {}, cont = {};
-    for (let k = 0; k < D.s.p.length; k++) { const p = D.s.p[k]; if (!L.has(p) || !(M('mv', p) > 0)) continue;
-      const b = D.s.b[k], t = D.s.t[k], r = D.s.v[k] / M('mv', p) * 100; (soma[b] = soma[b] || {}); (cont[b] = cont[b] || {});
-      soma[b][t] = (soma[b][t] || 0) + r; cont[b][t] = (cont[b][t] || 0) + 1; }
-    series = Object.keys(soma).map(b => { const pts = {}; for (const t in soma[b]) pts[t] = soma[b][t] / cont[b][t]; return { nome: D.B[b], cor: CORES[b % CORES.length], pts }; });
-    ref = { v: 100, nome: 'Moda = 100' };
-    titulo = 'Preço de cada concorrente em relação à moda <small>(100 = moda; abaixo de 100 = mais barato)</small>'; fmt = v => nf1.format(v);
-  }
-  $('gT').innerHTML = titulo;
-  const vis = series.filter(s => !ESCONDIDAS.has(s.nome));
-  let lo = Infinity, hi = -Infinity; vis.forEach(s => Object.values(s.pts).forEach(v => { if (v > 0) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
-  if (ref) { lo = Math.min(lo, ref.v); hi = Math.max(hi, ref.v); }
-  if (!isFinite(lo)) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">Sem coletas para mostrar</text>`; $('gLeg').innerHTML = ''; return; }
-  const m = (hi - lo) * .1 || hi * .05 || 1; lo -= m; hi += m;
-  const Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo));
-  let g = '';
-  for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/>
-    <text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" font-family="Geist Mono">${fmt(v)}</text>`; }
-  [0, Math.floor((T - 1) / 2), T - 1].forEach(t => g += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-family="Geist Mono">${D.T[t] || ''}</text>`);
-  if (ref) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(ref.v)}" y2="${Y(ref.v)}" stroke="var(--primary)" stroke-width="1.2" stroke-dasharray="6 4" opacity=".7"/>
-    <text x="${W - pr}" y="${Y(ref.v) - 5}" text-anchor="end" fill="var(--primary)" font-size="10.5">${esc(ref.nome)}</text>`;
-  vis.forEach(s => { const ts = Object.keys(s.pts).map(Number).sort((a, b) => a - b).filter(t => s.pts[t] > 0);
-    if (!ts.length) return;
-    g += `<polyline fill="none" stroke="${s.cor}" stroke-width="${s.grossa ? 2.4 : 1.7}" stroke-linejoin="round" stroke-linecap="round" points="${ts.map(t => X(t) + ',' + Y(s.pts[t])).join(' ')}"/>`;
-    g += ts.map(t => `<circle cx="${X(t)}" cy="${Y(s.pts[t])}" r="2.2" fill="${s.cor}"/>`).join(''); });
-  g += `<line id="gCur" x1="0" x2="0" y1="${pt}" y2="${H - pb}" stroke="var(--line-strong)" opacity="0"/><rect x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent" id="gHit"/>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
-  $('gLeg').innerHTML = series.map(s => `<span data-s="${esc(s.nome)}" class="${ESCONDIDAS.has(s.nome) ? 'off' : ''}" style="--c:${s.cor}"><i></i>${esc(s.nome)}</span>`).join('')
-    + (ref ? `<span style="--c:var(--primary)"><i style="height:0;border-top:2px dashed var(--primary)"></i>${esc(ref.nome)}</span>` : '');
-  $('gLeg').onclick = e => { const s = e.target.closest('[data-s]'); if (!s) return; const n = s.dataset.s; ESCONDIDAS.has(n) ? ESCONDIDAS.delete(n) : ESCONDIDAS.add(n); grafico(); };
-  /* passar o mouse: o preço de cada concorrente naquele dia */
-  const hit = $('gHit'), cur = $('gCur'), dica = $('dica');
-  hit.onmousemove = e => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width);
-    const t = Math.max(0, Math.min(T - 1, Math.round((x - pl) / ((W - pl - pr) / Math.max(1, T - 1)))));
+/* ---------- pulso: índice diário do mercado vs moda, nosso IP e % em promoção ---------- */
+function pulso(){
+  const svg = $('pulso'), W = svg.clientWidth || 600, H = svg.clientHeight || 180, pl = 34, pr = 34, pt = 8, pb = 20;
+  const S = new Set(L), soma = new Float64Array(T), cnt = new Float64Array(T), pr_ = new Float64Array(T), ipS = new Float64Array(T), ipN = new Float64Array(T);
+  const g = D.g;
+  for (let j = 0; j < g.r.length; j++) { const r = g.r[j]; if (!S.has(r)) continue; const t = g.t[j];
+    if (D.r.mo[r] > 0) { soma[t] += g.v[j] / (D.r.mo[r] * 100) * 100; cnt[t]++; if ([1, 4].includes(g.tp[j])) pr_[t]++; }
+    const o = OUR[D.r.p[r] + '|' + D.r.u[r]]; if (o && o[t] > 0) { ipS[t] += o[t] / g.v[j] * 100; ipN[t]++; } }
+  const mk = [], ipL = [], pp = [];
+  for (let t = 0; t < T; t++) { mk.push(cnt[t] >= 3 ? soma[t] / cnt[t] : null); ipL.push(ipN[t] >= 3 ? ipS[t] / ipN[t] : null); pp.push(cnt[t] >= 3 ? pr_[t] / cnt[t] : null); }
+  const vals = [...mk, ...ipL].filter(x => x !== null);
+  if (!vals.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">Sem coletas no recorte</text>`; $('puLeg').innerHTML = ''; return; }
+  let lo = Math.min(...vals, 100), hi = Math.max(...vals, 100); const m = (hi - lo) * .15 || 2; lo -= m; hi += m;
+  const X = t => pl + (W - pl - pr) * (T > 1 ? t / (T - 1) : .5), Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo)), bw = Math.max(3, (W - pl - pr) / T * .55);
+  let s = '';
+  const pmax = Math.max(.01, ...pp.filter(x => x !== null));
+  pp.forEach((p, t) => { if (p === null) return; const h = (H - pt - pb) * .42 * p / pmax; s += `<rect x="${X(t) - bw / 2}" y="${H - pb - h}" width="${bw}" height="${h}" rx="2" fill="var(--amber)" opacity=".28"/>`; });
+  for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${pl - 5}" y="${Y(v) + 3.5}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="Geist Mono">${nf0.format(v)}</text>`; }
+  s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--muted)" stroke-width="1" opacity=".55"/><text x="${W - pr + 4}" y="${Y(100) + 3.5}" fill="var(--muted)" font-size="10">100</text>`;
+  [0, Math.floor((T - 1) / 2), T - 1].forEach(t => s += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="Geist Mono">${D.T[t] || ''}</text>`);
+  const linha = (arr, cor, w) => { let d = '', on = false; arr.forEach((v, t) => { if (v === null) { on = false; return; } d += (on ? 'L' : 'M') + X(t) + ' ' + Y(v); on = true; });
+    return `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>` + arr.map((v, t) => v === null ? '' : `<circle cx="${X(t)}" cy="${Y(v)}" r="2" fill="${cor}"/>`).join(''); };
+  s += linha(mk, 'var(--primary)', 2.2) + linha(ipL, 'var(--down)', 1.8);
+  s += `<line id="puC" y1="${pt}" y2="${H - pb}" stroke="var(--line-strong)" opacity="0"/><rect x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent" id="puH"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+  $('puLeg').innerHTML = `<span style="--c:var(--primary)"><i></i>Mercado frente à moda</span><span style="--c:var(--down)"><i></i>Nosso IP (PDV do estado ÷ menor do dia)</span><span style="--c:var(--amber)"><i style="height:8px;width:8px;opacity:.5"></i>% de dias em promoção</span>`;
+  const h = $('puH'), cur = $('puC'), dica = $('dica');
+  h.onmousemove = e => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) * (W / b.width); const t = Math.max(0, Math.min(T - 1, Math.round((x - pl) / ((W - pl - pr) / Math.max(1, T - 1)))));
     cur.setAttribute('x1', X(t)); cur.setAttribute('x2', X(t)); cur.setAttribute('opacity', 1);
-    const li = vis.map(s => [s, s.pts[t]]).filter(x => x[1] > 0).sort((a, b) => a[1] - b[1]);
-    dica.innerHTML = `<div class="dt">${D.T[t] || ''}</div>` + (li.length ? li.map(([s, v]) => `<div class="li"><span style="--c:${s.cor}"><i></i>${esc(s.nome)}</span><b>${fmt(v)}</b></div>`).join('')
-      : '<div class="li"><span>Sem coleta neste dia</span></div>') + (ref ? `<div class="li" style="margin-top:4px"><span>${SEL >= 0 ? 'Moda' : 'Moda'}</span><b>${fmt(ref.v)}</b></div>` : '');
-    dica.classList.add('on'); dica.style.left = Math.min(innerWidth - dica.offsetWidth - 8, e.clientX + 14) + 'px'; dica.style.top = Math.max(8, e.clientY - dica.offsetHeight - 10) + 'px'; };
-  hit.onmouseleave = () => { cur.setAttribute('opacity', 0); dica.classList.remove('on'); };
+    dica.innerHTML = `<div class="dt">${D.T[t]}</div><div class="li"><span style="--c:var(--primary)"><i></i>Mercado vs moda</span><b>${mk[t] === null ? '–' : nf1.format(mk[t])}</b></div>
+      <div class="li"><span style="--c:var(--down)"><i></i>Nosso IP</span><b>${ipL[t] === null ? '–' : nf1.format(ipL[t])}</b></div><div class="li"><span style="--c:var(--amber)"><i></i>Em promoção</span><b>${pp[t] === null ? '–' : nf0.format(pp[t] * 100) + '%'}</b></div>
+      <div class="li"><span>Itens com coleta</span><b>${nf0.format(cnt[t])}</b></div>`;
+    pos(dica, e); };
+  h.onmouseleave = () => { cur.setAttribute('opacity', 0); dica.classList.remove('on'); };
+  const ult = mk.map((v, t) => [v, t]).filter(x => x[0] !== null), a = ult.slice(-5), b_ = ult.slice(-10, -5);
+  if (a.length && b_.length) { const ma = a.reduce((s, x) => s + x[0], 0) / a.length, mb = b_.reduce((s, x) => s + x[0], 0) / b_.length;
+    $('puSub').textContent = `mercado ${ma < mb ? 'mais barato' : 'mais caro'} ${nf1.format(Math.abs(ma / mb - 1) * 100)}% nos últimos 5 dias de pesquisa frente aos 5 anteriores`; }
 }
 
-/* ---------- ranking de concorrentes (bandeiras): preço médio frente à moda ---------- */
-function ranking(){
-  const L = SEL >= 0 ? new Set([SEL]) : new Set(linhas()), acc = {};
-  for (let k = 0; k < D.s.p.length; k++) { const p = D.s.p[k]; if (!L.has(p) || !(M('mv', p) > 0)) continue;
-    const b = D.s.b[k], a = acc[b] = acc[b] || { s: 0, n: 0, menores: 0 }; a.s += D.s.v[k] / M('mv', p) - 1; a.n++; if (D.s.v[k] < M('mv', p)) a.menores++; }
-  const R = Object.entries(acc).map(([b, a]) => ({ b: +b, d: a.s / a.n, n: a.n, me: a.menores })).sort((x, y) => x.d - y.d);
-  const mx = Math.max(.05, ...R.map(r => Math.abs(r.d)));
-  $('rkSub').textContent = SEL >= 0 ? 'neste produto, frente à moda' : 'preço médio frente à moda de cada produto';
-  $('rk').innerHTML = R.length ? R.map((r, k) => `<div class="l" data-dica="${esc(D.B[r.b])}: ${pct(r.d)} frente à moda em ${nf0.format(r.n)} coletas; ${nf0.format(r.me)} abaixo da moda">
-      <span class="n">${k + 1}</span><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(D.B[r.b])}</b>
-      <div class="bar"><i style="${r.d < 0 ? `right:50%;width:${50 * -r.d / mx}%;background:var(--up)` : `left:50%;width:${50 * r.d / mx}%;background:var(--down)`}"></i></div>
-      <span class="num ${r.d < 0 ? 'vd' : 'vm'}" style="text-align:right">${pct(r.d)}</span><span class="num mt" style="text-align:right">${nf0.format(r.n)}</span></div>`).join('')
-    : '<div class="mt">Sem coletas no recorte.</div>';
-  const dica = $('dica');
-  $('rk').onmousemove = e => { const l = e.target.closest('[data-dica]'); if (!l) { dica.classList.remove('on'); return; }
-    dica.innerHTML = `<div class="li"><span>${esc(l.dataset.dica)}</span></div>`; dica.classList.add('on');
-    dica.style.left = Math.min(innerWidth - dica.offsetWidth - 8, e.clientX + 14) + 'px'; dica.style.top = (e.clientY + 14) + 'px'; };
-  $('rk').onmouseleave = () => dica.classList.remove('on');
+/* ---------- quem puxa o preço ---------- */
+function lider(){
+  const acc = {}; let tot = 0;
+  for (const r of L) { const k = D.r.kv[r]; if (k < 0 || !(D.r.mk[r] > 0)) continue; tot++;
+    const a = acc[k] = acc[k] || { n: 0, d: 0, nd: 0, pr: 0 }; a.n++; if (D.r.mo[r] > 0) { a.d += D.r.mk[r] / D.r.mo[r] - 1; a.nd++; } if (promoTipo(D.r.tpq[r])) a.pr++; }
+  const R = Object.entries(acc).map(([k, a]) => ({ k: +k, ...a })).sort((x, y) => y.n - x.n).slice(0, 25);
+  const mx = Math.max(1, ...R.map(x => x.n));
+  $('lider').innerHTML = R.length ? R.map((x, i) => `<div class="l${KF === x.k ? ' on' : ''}" data-k="${x.k}" data-tip="${esc(D.K[x.k])}: menor recente em ${nf0.format(x.n)} itens (${nf1.format(x.n / tot * 100)}%); ${x.nd ? pct(x.d / x.nd) + ' frente à moda' : ''}; ${nf0.format(x.pr)} em promoção">
+      <span class="n">${i + 1}</span><div class="nm"><b>${esc(band(x.k))}</b><small>${esc(loja(x.k))} · ${x.nd ? pct(x.d / x.nd) + ' vs moda' : ''}${x.pr ? ` · ${nf0.format(x.pr / x.n * 100)}% promo` : ''}</small></div>
+      <div class="bar"><i style="width:${x.n / mx * 100}%"></i></div><span class="pc">${nf1.format(x.n / tot * 100)}%</span></div>`).join('') : '<div class="vz">Sem preço vencedor no recorte.</div>';
+  $('lider').onclick = e => { const l = e.target.closest('[data-k]'); if (!l) return; const k = +l.dataset.k; KF = KF === k ? -1 : k; tudo(false); };
+  $('lider').onmousemove = e => { const l = e.target.closest('[data-tip]'); const d = $('dica'); if (!l) { d.classList.remove('on'); return; } d.innerHTML = `<div class="li"><span>${esc(l.dataset.tip)}</span></div>`; pos(d, e); };
+  $('lider').onmouseleave = () => $('dica').classList.remove('on');
+  $('kfChip').innerHTML = KF >= 0 ? `<button class="chip on x" id="kfX">${esc(band(KF))} · ${esc(loja(KF))} ${ic('x')}</button>` : '';
+  if ($('kfX')) $('kfX').onclick = () => { KF = -1; tudo(false); };
 }
 
-/* ---------- tabela produto -> estado -> filial ---------- */
-const COLS = [['nome', 'Produto'], ['col', 'Coletas'], ['fq', 'Freq. moda'], ['mv', 'Varejo'], ['ma', 'Atacado'], ['rv', 'Varejo'], ['ra', 'Atacado'], ['rk', 'Concorrente'],
-  ['rt', 'Data'], ['hv', 'Varejo'], ['ha', 'Atacado'], ['hk', 'Concorrente'], ['ht', 'Data'], ['ev', 'Encarte'], ['nos', 'Nosso preço'], ['dif', 'Nosso vs menor']];
-function celulas(g, i, nosso){
-  const rv = g('rv', i), mv = g('mv', i);
-  return `<td class="num">${nf0.format(Math.max(0, g('col', i)))}</td><td class="num">${g('fq', i) > 0 ? nf0.format(g('fq', i)) : '–'}</td>
-    <td class="num v">${rs(mv)}</td><td class="num mt">${rs(g('ma', i))}</td>
-    <td class="num v ${rv > 0 && mv > 0 ? (rv < mv ? 'vd' : '') : ''}">${rs(rv)}</td><td class="num mt">${rs(g('ra', i))}</td><td class="c">${esc(conc(g('rk', i)))}</td><td class="dt">${dia(g('rt', i))}</td>
-    <td class="num">${rs(g('hv', i))}</td><td class="num mt">${rs(g('ha', i))}</td><td class="c">${esc(conc(g('hk', i)))}</td><td class="dt">${dia(g('ht', i))}</td>
-    <td class="num en">${g('ev', i) > 0 ? rs(g('ev', i)) : '–'}</td><td class="num">${rs(nosso)}</td>
-    <td class="num ${nosso > 0 && rv > 0 ? (nosso > rv ? 'vm' : 'vd') : ''}">${nosso > 0 && rv > 0 ? pct(nosso / rv - 1) : '–'}</td>`; }
-function tabela(){
-  const L = linhas();
-  $('info').textContent = `${nf0.format(L.length)} de ${nf0.format(N)} produtos`;
-  const car = ab => `<span class="car${ab ? ' ab' : ''}">${ic('seta')}</span>`;
-  let h = `<table><thead><tr><th class="gr"></th><th class="gr" colspan="2"></th><th class="gr" colspan="2">Moda</th><th class="gr" colspan="4">Menor recente</th>
-    <th class="gr" colspan="4">Menor histórico</th><th class="gr" colspan="3"></th></tr><tr>${COLS.map(([c, t]) => `<th data-o="${c}" class="${ORD.c === c ? 'ord' : ''}">${t}${ORD.c === c ? (ORD.d < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`;
-  for (const i of L.slice(0, LIM)) {
-    const ab = ABERTOS.has(i);
-    h += `<tr class="p${SEL === i ? ' sel' : ''}" data-p="${i}"><td title="${esc(D.p.nome[i])} · ${esc(D.p.dep[i])}">${car(ab)}${esc(D.p.nome[i])}</td>${celulas(M, i, nossoC(i))}</tr>`;
-    if (!ab) continue;
-    for (const k of IDX_E[i] || []) { const uf = D.e.u[k], chave = i + '|' + uf, abU = ABERTOS_U.has(chave);
-      h += `<tr class="u" data-u="${esc(chave)}"><td>${car(abU)}<b>${esc(uf)}</b></td>${celulas(E, k, -1)}</tr>`;
-      if (!abU) continue;
-      if (!D.f) { h += `<tr class="f"><td colspan="16">Muitas filiais no filtro: escolha menos estados para ver a linha de cada filial.</td></tr>`; continue; }
-      for (const f of IDX_F[chave] || []) { const F = D.f, mk = Math.round((F.mk[f] || 0) * 100), mo = Math.round((F.mo[f] || 0) * 100), vm = Math.round((F.vm[f] || 0) * 100);
-        h += `<tr class="f"><td>${esc(F.fil[f])}</td><td></td><td></td><td class="num">${rs(mo)}</td><td class="num mt">${rs(Math.round((F.ma[f] || 0) * 100))}</td>
-          <td class="num v ${mk > 0 && mo > 0 && mk < mo ? 'vd' : ''}">${rs(mk)}</td><td class="num mt">${rs(Math.round((F.amk[f] || 0) * 100))}</td><td class="c">${esc(F.conc[f] || '')}</td>
-          <td class="dt">${esc(F.data[f] || '')}</td><td></td><td></td><td></td><td></td><td></td><td class="num">${rs(vm)}</td>
-          <td class="num ${vm > 0 && mk > 0 ? (vm > mk ? 'vm' : 'vd') : ''}">${vm > 0 && mk > 0 ? pct(vm / mk - 1) : '–'}</td></tr>`; } } }
-  h += '</tbody></table>';
-  if (L.length > LIM) h += `<button class="bt mais" id="mais">Mostrar mais ${nf0.format(Math.min(400, L.length - LIM))} produtos</button>`;
-  if (!L.length) h = '<div class="vazio">Nenhum produto com esses filtros.</div>';
-  $('rol').innerHTML = h;
+/* ---------- movimentos ---------- */
+function listaMov(){
+  const S = new Set(L), M = MOVS.filter(m => m.rows.some(r => S.has(r))).slice(0, 40);
+  $('movs').innerHTML = M.length ? M.map((m, i) => `<div class="mv" data-i="${MOVS.indexOf(m)}"><span class="d ${m.d < 0 ? 'dn' : 'up'}">${m.d < 0 ? '↓' : '↑'}${nf0.format(Math.abs(m.d) * 100)}%</span>
+      <div><b>${esc(semCod(D.prod[m.p]))}</b><small>${esc(band(m.k))} · ${esc(loja(m.k))} · ${D.T[m.t]}${m.tp ? ' · ' + TIPO[m.tp] : ''} · ${m.rows.filter(r => S.has(r)).length} filial(is)</small></div>
+      <span class="p"><s>${rc(m.v0)}</s> ${rc(m.v1)}</span></div>`).join('') : '<div class="vz">Nenhuma loja mudou o preço em 3% ou mais nos 3 últimos dias de pesquisa.</div>';
+  $('movs').onclick = e => { const l = e.target.closest('[data-i]'); if (!l) return; const m = MOVS[+l.dataset.i]; const r = m.rows.find(x => S.has(x)); if (r !== undefined) abrirItem(r); };
 }
-function clique(e){
-  const th = e.target.closest('th[data-o]'); if (th) { const c = th.dataset.o; ORD = ORD.c === c ? { c, d: -ORD.d } : { c, d: c === 'nome' ? 1 : -1 }; tabela(); return; }
-  if (e.target.id === 'mais') { LIM += 400; tabela(); return; }
-  const u = e.target.closest('tr.u'); if (u) { const k = u.dataset.u; ABERTOS_U.has(k) ? ABERTOS_U.delete(k) : ABERTOS_U.add(k); tabela(); return; }
-  const p = e.target.closest('tr.p'); if (!p) return; const i = +p.dataset.p;
-  if (e.target.closest('.car')) { ABERTOS.has(i) ? ABERTOS.delete(i) : ABERTOS.add(i); tabela(); return; }
-  selecionar(SEL === i ? -1 : i);
-}
-function selecionar(i, rolar){ SEL = i; ESCONDIDAS.clear(); cartoes(); grafico(); ranking(); tabela();
-  if (rolar && i >= 0) { const r = $('rol').querySelector(`tr.p[data-p="${i}"]`); if (r) r.scrollIntoView({ block: 'center' }); else toast(D.p.nome[i]); } }
 
-/* ---------- extrações (no navegador, sem consumir o banco) ---------- */
+/* ---------- grade (virtual) ---------- */
+const COLS = [['fil', 'Filial', 138, 'l'], ['prod', 'Produto', 260, 'l'], ['curva', 'Curva', 46], ['cu', 'Custo', 58], ['vm', 'PDV<small>varejo</small>', 64], ['am', 'PDV<small>atacado</small>', 64],
+  ['mg', 'Margem<small>atual</small>', 62], ['tpdv', 'Tipo PDV', 100, 'l'], ['mk', 'Menor<small>recente</small>', 68], ['amk', 'Atacado<small>recente</small>', 62], ['kv', 'Loja', 132, 'l'], ['dpq', 'Data', 46],
+  ['mo', 'Moda<small>varejo</small>', 60], ['ma', 'Moda<small>atacado</small>', 60], ['ip', 'IP', 50], ['sp', 'Tendência', 100]];
+let DIAS = [];
+function cabecalho(){
+  DIAS = []; for (let t = T - 1; t >= 0; t--) DIAS.push(t);
+  const w = COLS.map(c => c[2] + 'px').concat(DIAS.map(() => '58px'));
+  $('scroll').style.setProperty('--cols', w.join(' ')); $('scroll').style.setProperty('--w0', COLS[0][2] + 'px');
+  $('hdr').innerHTML = COLS.map(([c, t, , a], i) => `<div class="${a || ''} ${i < 2 ? 'st st' + i : ''} ${ORD.c === c ? 'o' : ''}" data-o="${c === 'sp' ? '' : c}">${t}${ORD.c === c ? (ORD.d < 0 ? ' ↓' : ' ↑') : ''}</div>`).join('')
+    + DIAS.map((t, i) => `<div class="d ${i === 0 ? 'hj' : ''} ${ORD.c === 'd' + t ? 'o' : ''}" data-o="d${t}">${D.T[t]}<small>${i === 0 ? 'mais recente' : ''}</small></div>`).join('');
+}
+function spark(r){
+  const pts = []; for (let t = 0; t < T; t++) { const j = cel(r, t); if (j !== null) pts.push([t, D.g.v[j]]); }
+  if (pts.length < 2) return '';
+  const vs = pts.map(p => p[1]), our = D.r.vm[r] > 0 ? D.r.vm[r] * 100 : null; let lo = Math.min(...vs, our || Infinity), hi = Math.max(...vs, our || -Infinity); if (hi === lo) { hi++; lo--; }
+  const X = t => 2 + 88 * t / Math.max(1, T - 1), Y = v => 19 - 16 * (v - lo) / (hi - lo);
+  const ult = vs[vs.length - 1], prim = vs[0], cor = ult < prim ? 'var(--up)' : ult > prim ? 'var(--down)' : 'var(--muted)';
+  return `<svg class="sp" viewBox="0 0 92 22">${our ? `<line x1="2" x2="90" y1="${Y(our)}" y2="${Y(our)}" stroke="var(--ink)" stroke-dasharray="2 2" opacity=".45"/>` : ''}
+    <polyline fill="none" stroke="${cor}" stroke-width="1.5" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}"/><circle cx="${X(pts[pts.length - 1][0])}" cy="${Y(ult)}" r="2" fill="${cor}"/></svg>`;
+}
+function linhaHtml(r, topo){
+  const m = margem(r), x = ip(r), cv = 'ABC'[D.r.curva[r]] || 'C';
+  let h = `<div class="row${SEL === r ? ' sel' : ''}" data-r="${r}" style="position:absolute;top:${topo}px;left:0">`;
+  h += `<div class="l st st0"><span>${esc(semCod(D.fil[D.r.f[r]]))}</span></div><div class="l st st1"><span title="${esc(D.prod[D.r.p[r]])}">${esc(D.prod[D.r.p[r]])}</span></div>
+    <div><span class="cv ${cv}">${cv}</span></div><div class="num mt">${rs(D.r.cu[r])}</div><div class="num"><b>${rs(D.r.vm[r])}</b></div><div class="num mt">${rs(D.r.am[r])}</div>
+    <div class="num ${m === null ? '' : m < 0 ? 'vm' : ''}">${m === null ? '–' : pct(m).replace('+', '')}</div><div class="l"><span class="tp">${esc(tit(String(D.r.tpdv[r]).replace(/^\d+\s*-\s*/, '')))}</span></div>
+    <div class="num"><b class="${x > 1.0005 ? 'vm' : x > 0 ? 'vd' : ''}">${rs(D.r.mk[r])}</b></div><div class="num mt">${rs(D.r.amk[r])}</div>
+    <div class="l"><span class="mt">${esc(loja(D.r.kv[r]))}</span></div><div class="num mt">${esc(D.r.dpq[r] || '')}</div>
+    <div class="num">${rs(D.r.mo[r])}</div><div class="num mt">${rs(D.r.ma[r])}</div><div class="num ${x > 1.0005 ? 'vm' : x > 0 ? 'vd' : ''}">${x > 0 ? nf1.format(x * 100) : '–'}</div><div>${spark(r)}</div>`;
+  const our = D.r.vm[r] > 0 ? Math.round(D.r.vm[r] * 100) : 0;
+  const cels = DIAS.map(t => { const j = cel(r, t); if (j === null) return `<div class="dc mt" data-c="${r}|${t}">·</div>`;
+    const v = D.g.v[j], d = our ? v / our - 1 : 0, a = Math.min(28, Math.round(Math.abs(d) * 160)) + '%';
+    const cls = !our ? 'eq' : d < -0.0005 ? 'ab' : d > 0.0005 ? 'ac' : 'eq';
+    return `<div class="dc ${cls}${[1, 4].includes(D.g.tp[j]) ? ' pr' : ''}" style="--a:${a}" data-c="${r}|${t}">${rc(v)}</div>`; });
+  return h + cels.join('') + '</div>';
+}
+let VIS = [-1, -1];
+function linhas(forcar){
+  const sc = $('scroll'), top = Math.max(0, sc.scrollTop - 36), alt = sc.clientHeight || 600;
+  const i0 = Math.max(0, Math.floor(top / RH) - 8), i1 = Math.min(L.length, Math.ceil((top + alt) / RH) + 8);
+  if (!forcar && VIS[0] === i0 && VIS[1] === i1) return; VIS = [i0, i1];
+  let h = ''; for (let i = i0; i < i1; i++) h += linhaHtml(L[i], i * RH);
+  const c = $('corpo'); c.style.position = 'relative'; c.style.height = (L.length * RH) + 'px'; c.innerHTML = L.length ? h : '<div class="vazio">Nenhum item com esses filtros.</div>';
+  $('cnt').textContent = `${nf0.format(L.length)} de ${nf0.format(N)} itens`;
+}
+function dicaCel(e){
+  const c = e.target.closest('[data-c]'), d = $('dica'); if (!c) { d.classList.remove('on'); return; }
+  const [r, t] = c.dataset.c.split('|').map(Number), j = cel(r, t);
+  if (j === null) { d.innerHTML = `<div class="dt">${D.T[t]}</div><div class="li"><span>Sem coleta das lojas da filial neste dia</span></div>`; pos(d, e); return; }
+  const our = D.r.vm[r];
+  d.innerHTML = `<div class="dt">${D.T[t]} · menor das lojas da filial</div><div class="li"><span>${esc(band(D.g.k[j]))} · ${esc(loja(D.g.k[j]))}</span></div>
+    <div class="li"><span>Varejo</span><b>${rc(D.g.v[j])}</b></div><div class="li"><span>Atacado</span><b>${rc(D.g.a[j])}</b></div><div class="li"><span>Tipo</span><b>${TIPO[D.g.tp[j]] || ''}</b></div>
+    ${our > 0 ? `<div class="li"><span>Nosso PDV hoje</span><b>${rs(our)} (${pct(our * 100 / D.g.v[j] - 1)})</b></div>` : ''}`;
+  pos(d, e);
+}
+const pos = (d, e) => { d.classList.add('on'); d.style.left = Math.min(innerWidth - d.offsetWidth - 8, e.clientX + 14) + 'px'; d.style.top = Math.min(innerHeight - d.offsetHeight - 8, e.clientY + 14) + 'px'; };
+
+/* ---------- gaveta do item: gráfico por loja e leitura ---------- */
+function abrirItem(r){
+  SEL = r; linhas(true);
+  const p = D.r.p[r], u = D.r.u[r], f = D.r.f[r], lojas = FK[f] || new Set(), our = OUR[p + '|' + u] || {};
+  const ser = {}; for (const j of CK[p + '|' + u] || []) { if (!lojas.has(D.c.k[j])) continue; (ser[D.c.k[j]] = ser[D.c.k[j]] || {})[D.c.t[j]] = j; }
+  const ks = Object.keys(ser).map(Number).sort((a, b) => band(a).localeCompare(band(b)));
+  const g = $('gav');
+  const x = ip(r), m = margem(r);
+  g.innerHTML = `<div class="gh"><div><h2>${esc(D.prod[p])}</h2><small>${esc(D.fil[f])} · curva ${'ABC'[D.r.curva[r]]} · ${esc(D.r.cat[r])}${D.r.cesta[r] ? ' · cesta' : ''}</small></div>
+      <div class="seg" id="gSeg"><button data-m="v" class="${MODO === 'v' ? 'on' : ''}">Varejo</button><button data-m="a" class="${MODO === 'a' ? 'on' : ''}">Atacado</button></div>
+      <button class="x" id="gX">${ic('x')}</button></div>
+    <div class="gb2"><div class="gk">
+      <div><span>Nosso PDV</span><b>${rs(D.r.vm[r])}</b><small>atac. ${rs(D.r.am[r])} · margem ${m === null ? '–' : nf1.format(m * 100) + '%'}</small></div>
+      <div><span>Menor recente</span><b class="${x > 1.0005 ? 'vm' : 'vd'}">${rs(D.r.mk[r])}</b><small>${esc(loja(D.r.kv[r]))} · ${esc(D.r.dpq[r] || '')}</small></div>
+      <div><span>Moda</span><b>${rs(D.r.mo[r])}</b><small>${esc(tit(semCod(D.r.mconc[r]).split(' - ').slice(0, 2).join(' · ')))}</small></div>
+      <div><span>IP atual</span><b class="${x > 1.0005 ? 'vm' : 'vd'}">${x > 0 ? nf1.format(x * 100) : '–'}</b><small>custo ${rs(D.r.cu[r])} · DDE ${D.r.dde[r] >= 0 ? nf0.format(D.r.dde[r]) : '–'}</small></div></div>
+      <div class="gch"><svg id="gCh"></svg><div class="leg" id="gLeg"></div></div>
+      <div class="lt" id="gLt"></div></div>`;
+  g.classList.add('on');
+  $('gX').onclick = () => { g.classList.remove('on'); SEL = -1; linhas(true); };
+  $('gSeg').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; MODO = b.dataset.m; abrirItem(r); };
+  ESC.clear(); grafItem(r, ser, ks, our); leitura(r, ser, ks, our);
+}
+function grafItem(r, ser, ks, our){
+  const svg = $('gCh'), W = svg.clientWidth || 660, H = 260, pl = 48, pr = 14, pt = 10, pb = 22, arr = MODO === 'v' ? D.c.v : D.c.a;
+  const series = ks.map((k, i) => ({ nome: band(k) + ' · ' + loja(k).split(' · ').slice(1).join(' · '), cor: CORES[i % CORES.length], pts: Object.fromEntries(Object.entries(ser[k]).map(([t, j]) => [t, [arr[j], D.c.tp[j]]]).filter(x => x[1][0] > 0)) }));
+  if (MODO === 'v' && Object.keys(our).length) series.push({ nome: 'Nosso PDV (estado)', cor: 'var(--ink)', pts: Object.fromEntries(Object.entries(our).map(([t, v]) => [t, [v, 0]])), grossa: 1 });
+  const ref = [[MODO === 'v' ? D.r.mo[r] : D.r.ma[r], 'Moda', 'var(--primary)', '6 4'], [D.r.cu[r], 'Custo', 'var(--down)', '2 3']].filter(x => x[0] > 0);
+  const vis = series.filter(s => !ESC.has(s.nome));
+  let vals = []; vis.forEach(s => Object.values(s.pts).forEach(p => vals.push(p[0] / 100))); ref.forEach(x => vals.push(x[0]));
+  if (!vals.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="12">Sem coletas das lojas desta filial</text>`; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals); const mg = (hi - lo) * .1 || hi * .05 || 1; lo -= mg; hi += mg;
+  const X = t => pl + (W - pl - pr) * (T > 1 ? t / (T - 1) : .5), Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo));
+  let s = '';
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${pl - 6}" y="${Y(v) + 3.5}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="Geist Mono">${nf2.format(v)}</text>`; }
+  for (let t = 0; t < T; t += Math.max(1, Math.ceil(T / 8))) s += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="Geist Mono">${D.T[t]}</text>`;
+  ref.forEach(([v, n, c, da]) => s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-dasharray="${da}" opacity=".75"/><text x="${W - pr}" y="${Y(v) - 4}" text-anchor="end" fill="${c}" font-size="10">${n} ${nf2.format(v)}</text>`);
+  vis.forEach(se => { const ts = Object.keys(se.pts).map(Number).sort((a, b) => a - b); if (!ts.length) return;
+    s += `<polyline fill="none" stroke="${se.cor}" stroke-width="${se.grossa ? 2.4 : 1.7}" stroke-linejoin="round" points="${ts.map(t => X(t) + ',' + Y(se.pts[t][0] / 100)).join(' ')}"/>`;
+    s += ts.map(t => { const tp = se.pts[t][1]; return [1, 2, 3, 4].includes(tp) ? `<circle cx="${X(t)}" cy="${Y(se.pts[t][0] / 100)}" r="3.6" fill="var(--surface-solid)" stroke="${se.cor}" stroke-width="1.6"/>`
+      : `<circle cx="${X(t)}" cy="${Y(se.pts[t][0] / 100)}" r="2.2" fill="${se.cor}"/>`; }).join(''); });
+  s += `<line id="gC" y1="${pt}" y2="${H - pb}" stroke="var(--line-strong)" opacity="0"/><rect x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent" id="gH"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+  $('gLeg').innerHTML = series.map(se => `<span data-s="${esc(se.nome)}" style="--c:${se.cor};cursor:pointer;${ESC.has(se.nome) ? 'opacity:.35' : ''}"><i></i>${esc(se.nome)}</span>`).join('')
+    + '<span><i style="width:8px;height:8px;border-radius:50%;border:1.6px solid var(--muted);background:none"></i>promoção, encarte ou ponto extra</span>';
+  $('gLeg').onclick = e => { const l = e.target.closest('[data-s]'); if (!l) return; const n = l.dataset.s; ESC.has(n) ? ESC.delete(n) : ESC.add(n); grafItem(r, ser, ks, our); };
+  const h = $('gH'), cur = $('gC'), d = $('dica');
+  h.onmousemove = e => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) * (W / b.width); const t = Math.max(0, Math.min(T - 1, Math.round((x - pl) / ((W - pl - pr) / Math.max(1, T - 1)))));
+    cur.setAttribute('x1', X(t)); cur.setAttribute('x2', X(t)); cur.setAttribute('opacity', 1);
+    const li = vis.map(se => [se, se.pts[t]]).filter(x => x[1]).sort((a, b) => a[1][0] - b[1][0]);
+    d.innerHTML = `<div class="dt">${D.T[t]}</div>` + (li.length ? li.map(([se, p]) => `<div class="li"><span style="--c:${se.cor}"><i></i>${esc(se.nome)}${p[1] ? ' · ' + TIPO[p[1]] : ''}</span><b>${rc(p[0])}</b></div>`).join('') : '<div class="li"><span>Sem coleta</span></div>');
+    pos(d, e); };
+  h.onmouseleave = () => { cur.setAttribute('opacity', 0); d.classList.remove('on'); };
+}
+function leitura(r, ser, ks, our){
+  const L_ = [], c = D.c, add = (t, cor) => L_.push(`<div style="--c:${cor || 'var(--primary)'}"><span>${t}</span></div>`);
+  const x = ip(r);
+  if (x > 0) add(`Nosso PDV está <b>${pct(x - 1)}</b> frente ao menor recente (${esc(loja(D.r.kv[r]))}, ${esc(D.r.dpq[r] || '')})${D.r.mo[r] > 0 ? ` e <b>${pct(D.r.vm[r] / D.r.mo[r] - 1)}</b> frente à moda` : ''}.`, x > 1.0005 ? 'var(--down)' : 'var(--up)');
+  else add('Sem preço vencedor no recorte de 3 dias: a filial não tem coleta válida das suas lojas.', 'var(--amber)');
+  /* o menor de hoje é promoção? qual o regular da loja */
+  const ult = ULT[r]; if (ult >= 0) { const j = cel(r, ult);
+    if ([1, 4].includes(D.g.tp[j])) { const k = D.g.k[j], js = (ser[k] ? Object.values(ser[k]) : []).filter(q => c.tp[q] === 0).sort((a, b) => c.t[b] - c.t[a]);
+      add(`O menor preço mais recente (${D.T[ult]}) é <b>${TIPO[D.g.tp[j]]}</b> da ${esc(loja(k))} a ${rc(D.g.v[j])}` + (js.length ? `; o último regular dela foi ${rc(c.v[js[0]])} em ${D.T[c.t[js[0]]]}.` : '.'), 'var(--amber)'); } }
+  /* tendência: média dos 5 últimos dias com coleta frente aos 5 anteriores */
+  const dias = []; for (let t = 0; t < T; t++) { const j = cel(r, t); if (j !== null) dias.push(D.g.v[j]); }
+  if (dias.length >= 6) { const a = dias.slice(-5), b = dias.slice(-10, -5); const ma = a.reduce((s, v) => s + v, 0) / a.length, mb = b.reduce((s, v) => s + v, 0) / b.length;
+    if (Math.abs(ma / mb - 1) >= .01) add(`O menor preço das lojas da filial está <b>${pct(ma / mb - 1)}</b> nos últimos ${a.length} dias de pesquisa frente aos ${b.length} anteriores.`, ma < mb ? 'var(--down)' : 'var(--up)');
+    else add('O menor preço das lojas da filial está estável nos últimos dias de pesquisa.'); }
+  /* dias em que estivemos acima */
+  let ac = 0, tot = 0; for (let t = 0; t < T; t++) { const j = cel(r, t), o = our[t]; if (j === null || !(o > 0)) continue; tot++; if (o > D.g.v[j]) ac++; }
+  if (tot >= 3) add(`Em <b>${ac} de ${tot}</b> dias de pesquisa o nosso PDV do estado ficou acima do menor preço das lojas desta filial.`, ac / tot > .3 ? 'var(--down)' : 'var(--up)');
+  /* quem mais mudou de preço */
+  const mv = MOVS.filter(m => m.rows.includes(r)).slice(0, 3);
+  mv.forEach(m => add(`${esc(loja(m.k))} ${m.d < 0 ? 'baixou' : 'subiu'} de ${rc(m.v0)} para ${rc(m.v1)} (${pct(m.d)}) em ${D.T[m.t]}.`, m.d < 0 ? 'var(--down)' : 'var(--up)'));
+  if (!ks.length) add('Nenhuma loja ligada desta filial coletou o produto no período.', 'var(--amber)');
+  $('gLt').innerHTML = L_.join('');
+}
+
+/* ---------- extrações (no navegador) ---------- */
 function xls(linhas, aba, arq){ if (!window.XLSX) { toast('Preparando o Excel, tente de novo em instantes'); return; }
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas), aba);
   XLSX.writeFile(wb, `${arq}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(linhas.length) + ' linhas no Excel'); }
-const real = c => c > 0 ? c / 100 : null;
-function linhaMet(g, i){ return { 'Coletas': g('col', i), 'Concorrentes': g('nk', i), 'Freq. moda (dias)': g('fq', i) > 0 ? g('fq', i) : null,
-  'Moda varejo': real(g('mv', i)), 'Moda atacado': real(g('ma', i)), 'Menor recente varejo': real(g('rv', i)), 'Menor recente atacado': real(g('ra', i)),
-  'Concorrente (recente)': conc(g('rk', i)), 'Data (recente)': dia(g('rt', i)), 'Menor histórico varejo': real(g('hv', i)), 'Menor histórico atacado': real(g('ha', i)),
-  'Concorrente (histórico)': conc(g('hk', i)), 'Data (histórico)': dia(g('ht', i)), 'Encarte': real(g('ev', i)), 'Concorrente (encarte)': conc(g('ek', i)), 'Data (encarte)': dia(g('et', i)) }; }
-function extrairProdutos(){ const L = linhas(), out = [];
-  for (const i of L) { const base = { 'Produto': D.p.nome[i], 'Departamento': D.p.dep[i], 'Categoria': D.p.cat[i], 'Comprador': D.p.comp[i] };
-    out.push(Object.assign({ 'Nível': 'Produto (estados juntos)', 'Estado': D.ufs.join(', ') }, base, linhaMet(M, i), { 'Nosso preço': real(nossoC(i)) }));
-    for (const k of IDX_E[i] || []) out.push(Object.assign({ 'Nível': 'Estado', 'Estado': D.e.u[k] }, base, linhaMet(E, k))); }
-  xls(out, 'Produtos e estados', 'market_metrics_produtos'); }
-function extrairFiliais(){ if (!D.f) { toast('Muitas filiais no filtro: escolha menos estados'); return; } const L = new Set(linhas()), F = D.f, out = [];
-  for (let f = 0; f < F.p.length; f++) { const i = F.p[f]; if (!L.has(i)) continue;
-    out.push({ 'Estado': F.uf[f], 'Filial': F.fil[f], 'Produto': D.p.nome[i], 'Departamento': D.p.dep[i], 'Categoria': D.p.cat[i], 'Comprador': D.p.comp[i],
-      'Menor recente varejo': F.mk[f] > 0 ? F.mk[f] : null, 'Menor recente atacado': F.amk[f] > 0 ? F.amk[f] : null, 'Concorrente': F.conc[f] || '', 'Data': F.data[f] || '',
-      'Moda varejo': F.mo[f] > 0 ? F.mo[f] : null, 'Moda atacado': F.ma[f] > 0 ? F.ma[f] : null, 'Nosso preço': F.vm[f] > 0 ? F.vm[f] : null }); }
-  xls(out, 'Por filial', 'market_metrics_filiais'); }
+const val = v => v > 0 ? v : null;
+function extrair(tipo){
+  const out = [];
+  for (const r of L) {
+    const m = margem(r), base = { 'Estado': D.ufs[D.r.u[r]] || '', 'Filial': D.fil[D.r.f[r]], 'Produto': D.prod[D.r.p[r]], 'Categoria': D.r.cat[r], 'Comprador': D.r.comp[r],
+      'Curva': 'ABC'[D.r.curva[r]], 'Custo': val(D.r.cu[r]), 'PDV varejo': val(D.r.vm[r]), 'PDV atacado': val(D.r.am[r]),
+      'Margem atual (%)': m === null ? null : Math.round(m * 1000) / 10, 'Tipo de preço PDV': D.r.tpdv[r] };
+    if (tipo === 'moda') out.push(Object.assign(base, { 'Moda varejo': val(D.r.mo[r]), 'Moda atacado': val(D.r.ma[r]), 'Loja da moda': semCod(D.r.mconc[r]) }));
+    else { Object.assign(base, { 'Menor recente varejo': val(D.r.mk[r]), 'Menor recente atacado': val(D.r.amk[r]), 'Loja': D.r.kv[r] >= 0 ? semCod(D.K[D.r.kv[r]]) : '',
+      'Data': D.r.dpq[r] || '', 'Tipo de preço da pesquisa': D.r.tpq[r] || '', 'IP': ip(r) > 0 ? Math.round(ip(r) * 1000) / 10 : null });
+      if (tipo === 'grade') for (const t of DIAS) { const j = cel(r, t); base[D.T[t]] = j === null ? null : D.g.v[j] / 100; }
+      out.push(base); } }
+  xls(out, tipo === 'moda' ? 'Moda' : tipo === 'rec' ? 'Menor recente' : 'Grade', 'market_metrics_' + (tipo === 'moda' ? 'moda' : tipo === 'rec' ? 'menor_recente' : 'grade'));
+}
 
-/* ---------- altura: ocupa a tela; a tabela rola por dentro ---------- */
+/* ---------- altura ---------- */
 function ajustar(){ let h = 900; try { const fe = window.frameElement, pw = window.parent; const z = (fe.offsetHeight ? fe.getBoundingClientRect().height / fe.offsetHeight : 1) || 1;
-  h = Math.max(760, Math.round((pw.innerHeight - fe.getBoundingClientRect().top - 8) / z)); } catch (e) {}
+  h = Math.max(820, Math.round((pw.innerHeight - fe.getBoundingClientRect().top - 8) / z)); } catch (e) {}
   $('raiz').style.height = h + 'px'; ST.altura(h); }
+function tudo(primeira){ filtrar(); cabecalho(); indicadores(); lider(); listaMov(); pulso(); VIS = [-1, -1]; if (!primeira) $('scroll').scrollTop = 0; linhas(true); }
 
 let CHAVE = null;
 async function desenhar(msg){
   const a = msg.args || {};
   $('tema').textContent = `@import url('${a.fonte}');:root{${a.tokens}}`;
   if (a.chave === CHAVE) return; CHAVE = a.chave;
-  if (!a.dados) { $('raiz').innerHTML = `<div class="caixa vazio">${esc(a.vazio || 'Sem pesquisa para os filtros escolhidos.')}</div>`; ajustar(); return; }
-  D = await abrir(a.dados); indexar(); SEL = -1; ABERTOS.clear(); ABERTOS_U.clear(); LIM = 400;
-  montar(); escopo(); faixa(); cartoes(); grafico(); ranking(); tabela(); ajustar();
-  if (!desenhar.ouvindo) { desenhar.ouvindo = 1; addEventListener('resize', () => { if (D) { ajustar(); grafico(); } }); }
+  if (!a.dados) { $('raiz').innerHTML = `<div class="cx vazio">${esc(a.vazio || 'Sem pesquisa para os filtros escolhidos.')}</div>`; ajustar(); return; }
+  D = await abrir(a.dados); indexar(); SEL = -1; KF = -1; CH.clear(); BUSCA = '';
+  montar(); ajustar();
+  $('escopo').textContent = `${D.ufs.map(u => u.split(' - ')[0]).join(', ')} · ${nf0.format(D.fil.length)} filiais · ${nf0.format(D.prod.length)} produtos · pesquisa de ${D.T[0] || ''} a ${D.T[T - 1] || ''}`;
+  tudo(true);
+  if (!desenhar.ouvindo) { desenhar.ouvindo = 1; addEventListener('resize', () => { if (D) { ajustar(); pulso(); linhas(true); } });
+    addEventListener('keydown', e => { if (e.key === 'Escape') { $('gav').classList.remove('on'); SEL = -1; linhas(true); } }); }
 }
 window.addEventListener('message', e => { if (e.data && e.data.type === 'streamlit:render') desenhar(e.data); });
 if (window.__mkRender) desenhar(window.__mkRender);

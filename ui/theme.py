@@ -395,6 +395,11 @@ html.ps-rail a[data-testid="stSidebarNavLink"][aria-current="page"] { box-shadow
 header[data-testid="stHeader"] { height: 3.4rem !important; }
 @media (max-width: 900px) { html.ps-rail section[data-testid="stSidebar"] { width: 248px !important; min-width: 248px !important; } }
 
+/* Meu perfil: foto do usuário num círculo, no lugar do ícone (02/12/2026) */
+.ps-av { width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font: 600 11px 'Geist', sans-serif;
+  letter-spacing: .02em; color: var(--ps-primary); background: var(--ps-primary-soft); box-shadow: 0 0 0 2px var(--ps-surface-solid), 0 0 0 3px var(--ps-line); }
+.ps-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+a[data-testid="stSidebarNavLink"][aria-current="page"] .ps-av { box-shadow: 0 0 0 2px var(--ps-surface-solid), 0 0 0 3.5px var(--ps-primary); }
 /* ---- menu lateral v2 (02/12/2026): ícone em ladrilho, item ativo preenchido, rodapé com notificações, tela cheia e tema ---- */
 section[data-testid="stSidebar"] { background: linear-gradient(180deg, var(--ps-surface-solid), color-mix(in srgb, var(--ps-primary) 3%, var(--ps-surface-solid))) !important; }
 [data-testid="stNavSectionHeader"] { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600 !important;

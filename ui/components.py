@@ -540,6 +540,19 @@ const d = window.parent.document, w = window.parent;
       cab.appendChild(b); }
     const bt = d.getElementById('ps-rail-bt'); if (bt) bt.title = on ? 'Expandir o menu' : 'Encolher o menu (só ícones)';
     d.querySelectorAll('a[data-testid="stSidebarNavLink"]').forEach(a => { if (!a.title) a.title = (a.innerText || '').trim(); });
+    /* Meu perfil: a foto do usuário num círculo no lugar do ícone (sem foto, as iniciais); com o menu encolhido fica só ela */
+    const dados = d.getElementById('ps-conta-dados'), perfil = d.querySelector('a[data-testid="stSidebarNavLink"][href$="/perfil"]');
+    if (dados && perfil) {
+      const foto = dados.dataset.foto || '', chave = foto ? foto.length + foto.slice(-24) : 'i' + (dados.dataset.ini || '');
+      let av = perfil.querySelector('.ps-av');
+      if (!av || av.dataset.k !== chave) {
+        if (av) av.remove();
+        av = d.createElement('span'); av.className = 'ps-av'; av.dataset.k = chave;
+        if (foto) { const im = d.createElement('img'); im.src = foto; im.alt = ''; av.appendChild(im); } else av.textContent = dados.dataset.ini || '';
+        const icn = perfil.querySelector('[data-testid="stIconMaterial"]');
+        if (icn) { icn.style.setProperty('display', 'none', 'important'); icn.parentNode.insertBefore(av, icn); } else perfil.prepend(av);
+      }
+    }
   };
   trilho(); if (!w.__psTrilho) { w.__psTrilho = true; w.setInterval(trilho, 800); }
   const ajustaIlha = () => { arrumaDireita(); const nav = d.querySelector('[data-testid="stTopNav"]'); if (!nav) return;

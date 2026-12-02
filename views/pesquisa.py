@@ -1,4 +1,4 @@
-"""Pesquisa de Mercado (Market Metrics): o comprador consulta e extrai os preços do mercado.
+"""Market Metrics: o comprador analisa o histórico de preço do mercado por filial e produto e extrai moda e menor recente.
 
 Filtros como os da PriceMetrics (vários estados, comprador, departamento, categoria, cesta). Tudo sai da base que o
 servidor já tem carregada (Competitividade Pricing GMAT + 1067 do dia): consultar e extrair não consome o Supabase.
@@ -54,7 +54,8 @@ def render() -> None:
     if not ufs:
         ui.vazio("Sem pesquisa nos seus estados", "A base não trouxe coletas dos estados em que você atua.")
         return
-    f = st.session_state.setdefault("mk2_filtros", {"ufs": [ufs[0]], "comp": [], "deps": [], "cats": [], "cesta": False})
+    f = st.session_state.setdefault("mk2_filtros", {"ufs": [ufs[0]], "comp": [], "deps": [], "cats": [], "fils": [], "cesta": True})
+    f.setdefault("fils", [])
     f["ufs"] = [u for u in f["ufs"] if u in ufs] or [ufs[0]]
     base_uf = df[df["Estado"].astype(str).isin(ufs)]
     resumo = ", ".join(u.split(" - ")[0] for u in f["ufs"][:4]) + ("…" if len(f["ufs"]) > 4 else "")
@@ -66,21 +67,29 @@ def render() -> None:
                 comp = st.multiselect("Comprador", _opcoes(base_uf, "Comprador"), default=[c for c in f["comp"] if c in _opcoes(base_uf, "Comprador")], placeholder="Todos")
                 deps = st.multiselect("Departamento", _opcoes(base_uf, "Departamento"), default=[d for d in f["deps"] if d in _opcoes(base_uf, "Departamento")], placeholder="Todos")
                 cats = st.multiselect("Categoria", _opcoes(base_uf, "Categoria"), default=[c for c in f["cats"] if c in _opcoes(base_uf, "Categoria")], placeholder="Todas")
+                fils_op = _opcoes(base_uf[base_uf["Estado"].astype(str).isin(f["ufs"])], "Filial")
+                fils = st.multiselect("Filial", fils_op, default=[x for x in f["fils"] if x in fils_op], placeholder="Todas as filiais dos estados")
                 cesta = st.toggle("Só cesta", value=f["cesta"])
                 a, b = st.columns(2)
                 limpar = a.form_submit_button("Limpar", width="stretch", icon=":material/filter_alt_off:")
                 if b.form_submit_button("Aplicar", type="primary", width="stretch", icon=":material/check:") or limpar:
-                    st.session_state.mk2_filtros = ({"ufs": [ufs[0]], "comp": [], "deps": [], "cats": [], "cesta": False} if limpar else
-                                                    {"ufs": sel_ufs or [ufs[0]], "comp": comp, "deps": deps, "cats": cats, "cesta": cesta})
+                    st.session_state.mk2_filtros = ({"ufs": [ufs[0]], "comp": [], "deps": [], "cats": [], "fils": [], "cesta": True} if limpar else
+                                                    {"ufs": sel_ufs or [ufs[0]], "comp": comp, "deps": deps, "cats": cats, "fils": fils, "cesta": cesta})
                     st.session_state._fechar_mk = True
                     st.rerun()
     if st.session_state.pop("_fechar_mk", False):
         components.html("<script>const d=window.parent.document;setTimeout(()=>{d.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));"
                         "d.body.click();},150)</script>", height=0, width=0)
     versao = f"{rel.get('id')}:{rel.get('atualizado_em')}"
-    with st.spinner("Montando a pesquisa"):
-        dados, info = mc.pacote_mercado_v2(versao, tuple(f["ufs"]), tuple(sorted(f["comp"])), tuple(sorted(f["deps"])),
-                                           tuple(sorted(f["cats"])), bool(f["cesta"]), df, meta)
-    chave = hashlib.md5(f"{versao}|{sorted(f.items())}".encode()).hexdigest()[:12]
-    _MERCADO(dados=dados or None, vazio="Nenhuma coleta para os filtros escolhidos.", chave=chave, tokens=_tokens(),
+    from core import concorrencia as cc
+    versao = f"{versao}|{cc.versao(cc.configuracao())}|{str((meta.get('p1067') or {}).get('em'))}"     # lojas ligadas e 1067 mudam a grade
+    with st.spinner("Montando a grade de mercado"):
+        dados, info = mc.pacote_mercado_v3(versao, tuple(f["ufs"]), tuple(sorted(f["comp"])), tuple(sorted(f["deps"])),
+                                           tuple(sorted(f["cats"])), tuple(sorted(f["fils"])), bool(f["cesta"]), df, meta)
+    vazio = "Nenhum item com pesquisa para os filtros escolhidos."
+    if info.get("excesso"):
+        vazio = (f"O recorte tem {ui.numero(info['linhas'])} itens (filial × produto), acima de {ui.numero(mc.LIMITE_LINHAS_V3)}. "
+                 "Abra os Filtros e escolha menos estados, filiais, compradores ou categorias, ou ligue Só cesta.")
+    chave = hashlib.md5(f"{versao}|{sorted((k, str(v)) for k, v in f.items())}".encode()).hexdigest()[:12]
+    _MERCADO(dados=dados or None, vazio=vazio, chave=chave, tokens=_tokens(),
              fonte=theme.FONTE_URL, key="market_metrics_v2", default=None)

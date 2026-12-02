@@ -92,7 +92,7 @@ ferramentas = []
 for chave, permissao, titulo, render, icone, url in [
     ("preco_bot", "Preço Bot", "PriceBot", preco_bot.render, ":material/sell:", "preco-bot"),
     ("promo", "Pricing Promo", "Metrics Promo", promo.render, ":material/campaign:", "pricing-promo"),
-    ("pesquisa", "Pesquisa de Mercado", "Pesquisa de Mercado", pesquisa.render, ":material/query_stats:", "pesquisa-de-mercado"),
+    ("pesquisa", "Pesquisa de Mercado", "Market Metrics", pesquisa.render, ":material/query_stats:", "pesquisa-de-mercado"),
     ("regular", "Pricing Regular", "PriceMetrics", regular.render, ":material/price_change:", "pricing-regular"),
     # Revisão de margem: para o Comercial e o Pricing (mesma permissão da PriceMetrics)
     ("margem", "Pricing Regular", "Revisão de margem", margem.render, ":material/percent:", "revisao-de-margem"),
@@ -105,7 +105,7 @@ for chave, permissao, titulo, render, icone, url in [
 
 secao_relatorios = []
 if not db.modo_local():                  # no PC não há Biblioteca: a base GMAT é escolhida na própria PriceMetrics
-    p["biblioteca"] = st.Page(biblioteca.render, title="Biblioteca", icon=":material/library_books:", url_path="relatorios")
+    p["biblioteca"] = st.Page(biblioteca.render, title="Relatórios", icon=":material/library_books:", url_path="relatorios")
     secao_relatorios.append(p["biblioteca"])
 if auth.pode_publicar() and not db.modo_local():
     p["publicar"] = st.Page(publicar.render, title="Publicar", icon=":material/upload_file:", url_path="publicar")

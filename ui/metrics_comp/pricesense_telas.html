@@ -213,7 +213,7 @@ body.foco .kpis,body.foco .linha2{display:none}
 .topo{display:flex;align-items:center;gap:14px;min-height:44px}
 .marca{display:flex;align-items:baseline;gap:10px;flex:none}
 .marca h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
-.marca h1 span{color:var(--primary)}
+.marca h1 span{color:var(--primary)}.marca h1 b.nm{font-weight:inherit;color:inherit;white-space:nowrap}
 .marca h1 .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 6px 16px -8px var(--primary)}
 .marca h1 .logo svg{width:14px;height:14px}
 .marca small{color:var(--muted);font-size:11.5px;cursor:help}
@@ -648,7 +648,7 @@ body.foco .kpis,body.foco .linha2{display:none}
 .topo{display:flex;align-items:center;gap:14px;min-height:44px}
 .marca{display:flex;align-items:baseline;gap:10px;flex:none}
 .marca h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
-.marca h1 span{color:var(--primary)}
+.marca h1 span{color:var(--primary)}.marca h1 b.nm{font-weight:inherit;color:inherit;white-space:nowrap}
 .marca h1 .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 6px 16px -8px var(--primary)}
 .marca h1 .logo svg{width:14px;height:14px}
 .marca small{color:var(--muted);font-size:11.5px;cursor:help}
@@ -955,7 +955,7 @@ body.foco .kpis,body.foco .linha2{display:none}
 .topo{display:flex;align-items:center;gap:14px;min-height:44px}
 .marca{display:flex;align-items:baseline;gap:10px;flex:none}
 .marca h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
-.marca h1 span{color:var(--primary)}
+.marca h1 span{color:var(--primary)}.marca h1 b.nm{font-weight:inherit;color:inherit;white-space:nowrap}
 .marca h1 .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 6px 16px -8px var(--primary)}
 .marca h1 .logo svg{width:14px;height:14px}
 .marca small{color:var(--muted);font-size:11.5px;cursor:help}
@@ -1249,7 +1249,7 @@ body.foco .kpis,body.foco .linha2{display:none}
 .topo{display:flex;align-items:center;gap:14px;min-height:44px}
 .marca{display:flex;align-items:baseline;gap:10px;flex:none}
 .marca h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
-.marca h1 span{color:var(--primary)}
+.marca h1 span{color:var(--primary)}.marca h1 b.nm{font-weight:inherit;color:inherit;white-space:nowrap}
 .marca h1 .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 6px 16px -8px var(--primary)}
 .marca h1 .logo svg{width:14px;height:14px}
 .marca small{color:var(--muted);font-size:11.5px;cursor:help}
@@ -1644,7 +1644,7 @@ body.foco .kpis,body.foco .linha2{display:none}
 .topo{display:flex;align-items:center;gap:14px;min-height:44px}
 .marca{display:flex;align-items:baseline;gap:10px;flex:none}
 .marca h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
-.marca h1 span{color:var(--primary)}
+.marca h1 span{color:var(--primary)}.marca h1 b.nm{font-weight:inherit;color:inherit;white-space:nowrap}
 .marca h1 .logo{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--up));box-shadow:0 6px 16px -8px var(--primary)}
 .marca h1 .logo svg{width:14px;height:14px}
 .marca small{color:var(--muted);font-size:11.5px;cursor:help}
@@ -1817,7 +1817,7 @@ document.querySelectorAll('[data-ic2]').forEach(h => h.insertAdjacentHTML('after
   P_.filtro = '<path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/>';
   if (!P_.tgt) P_.tgt = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>';
   document.querySelectorAll('[data-ic]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic)); });
-  $('titulo').innerHTML = `<span class="logo">${ic('mesa', '#fff')}</span>Price<span>Metrics</span>`;
+  $('titulo').innerHTML = `<span class="logo">${ic('mesa', '#fff')}</span><b class="nm">Price<span>Metrics</span></b>`;
   const tip = $('tip');
   on(document, 'mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
     tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(); tip.classList.add('on');
@@ -3331,7 +3331,7 @@ const ic = (n, cor) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="$
   Object.assign(P_, { bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13.5" r="1.4"/><circle cx="15" cy="13.5" r="1.4"/><path d="M9.5 17h5"/>',
     loja: '<path d="M3 9 5 4h14l2 5M4 9v11h16V9M9 20v-6h6v6"/>', camp: '<path d="M3 11l18-8v18L3 13z"/><path d="M7 12v6"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' });
   document.querySelectorAll('[data-ic]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic)); });
-  $('titulo').innerHTML = `<span class="logo">${ic('bot', '#fff')}</span>Price<span>Bot</span>`;
+  $('titulo').innerHTML = `<span class="logo">${ic('bot', '#fff')}</span><b class="nm">Price<span>Bot</span></b>`;
   const tip = $('tip');
   on(document, 'mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
     tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(); tip.classList.add('on'); const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -3527,7 +3527,7 @@ const ic = (n, cor) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="$
   Object.assign(P_, { radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', trofeu: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>' });
   document.querySelectorAll('[data-ic]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic)); });
   document.querySelectorAll('[data-ic2]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic2, 'var(--primary)')); });
-  $('titulo').innerHTML = `<span class="logo">${ic('radar', '#fff')}</span>Market<span>Metrics</span>`;
+  $('titulo').innerHTML = `<span class="logo">${ic('radar', '#fff')}</span><b class="nm">Market <span>Metrics</span></b>`;
   const tip = $('tip');
   on(document, 'mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
     tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(); tip.classList.add('on'); const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -3983,7 +3983,7 @@ const ic = (n, cor) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="$
     dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>', olho: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>', gantt: '<path d="M3 5h10M7 12h12M5 19h8"/>', moeda: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>' });
   document.querySelectorAll('[data-ic]').forEach(b => { if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(b.dataset.ic)); });
-  $('titulo').innerHTML = `<span class="logo">${ic('promo', '#fff')}</span>Metrics<span>Promo</span>`;
+  $('titulo').innerHTML = `<span class="logo">${ic('promo', '#fff')}</span><b class="nm">Metrics <span>Promo</span></b>`;
   const tip = $('tip');
   on(document, 'mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
     tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(); tip.classList.add('on'); const w = tip.offsetWidth, h = tip.offsetHeight;

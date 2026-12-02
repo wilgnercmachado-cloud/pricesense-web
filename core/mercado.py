@@ -255,3 +255,112 @@ def pacote_mercado_v2(versao: str, ufs: tuple[str, ...], compradores: tuple[str,
         "f_excesso": F is None,
     }
     return _gz(dados), {"produtos": len(prod), "coletas": int(len(bruto)), "filiais": int(b["Filial"].nunique()), "linhas_fil": linhas_fil}
+
+
+# ==================================================================================================== Market Metrics v3
+LIMITE_LINHAS_V3 = 45_000          # filial x produto na grade (acima disso, a tela pede um recorte menor)
+TIPOS_OK_V3 = (0, 1, 4)           # regular, promoção e ponto extra (os mesmos do preço vencedor)
+
+
+@st.cache_resource(show_spinner=False, max_entries=4)
+def pacote_mercado_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str, ...], deps: tuple[str, ...], cats: tuple[str, ...],
+                      filiais: tuple[str, ...], so_cesta: bool, _df: pd.DataFrame, _meta: dict) -> tuple[str, dict]:
+    """Market Metrics (02/12/2026): grade filial x produto com o histórico de preço do mercado dia a dia.
+
+    Cada dia da grade = menor preço daquele dia entre as lojas concorrentes LIGADAS da filial (Administração >
+    Concorrência), no estado da filial, só regular, promoção e ponto extra e com o mesmo corte de erro do preço
+    vencedor (margem de mercado entre -40% e +60% com o custo da filial; atacado maior que o varejo sai).
+    Junto vão as coletas brutas dessas lojas (para o gráfico do item) e o nosso PDV do estado por dia.
+    Tudo sai da base já carregada no servidor: nada do Supabase."""
+    from core import concorrencia as cc
+    h = _meta.get("hist")
+    if not h or not ufs:
+        return "", {"linhas": 0}
+    b = _df[_df["Estado"].astype(str).isin(ufs)]
+    if compradores and "Comprador" in b:
+        b = b[b["Comprador"].astype(str).isin(compradores)]
+    if deps and "Departamento" in b:
+        b = b[b["Departamento"].astype(str).isin(deps)]
+    if cats and "Categoria" in b:
+        b = b[b["Categoria"].astype(str).isin(cats)]
+    if filiais:
+        b = b[b["Filial"].astype(str).isin(filiais)]
+    if so_cesta and "Cesta" in b:
+        b = b[b["Cesta"].astype(str) == "CESTA"]
+    b = b[b["cu"] > 0.09]
+    U = list(h["U"])
+    if b.empty:
+        return "", {"linhas": 0}
+    if len(b) > LIMITE_LINHAS_V3:
+        return "", {"linhas": int(len(b)), "excesso": True}
+    b = b.reset_index(drop=True)
+    curva = cc.curva_itens(b)
+    sv = lambda c: b[c].astype(str).tolist() if c in b else [""] * len(b)
+    num = lambda c, nd=2: [round(float(x), nd) if x == x else -1 for x in pd.to_numeric(b[c], errors="coerce").to_numpy(float)] if c in b else [-1] * len(b)
+    # dicionários
+    fil_l = sorted(b["Filial"].astype(str).unique())
+    fpos = {x: i for i, x in enumerate(fil_l)}
+    prod_l = sorted(b["Produto"].astype(str).unique())
+    ppos = {x: i for i, x in enumerate(prod_l)}
+    rows_p = b["_p"].to_numpy(np.int64)
+    rows_f = b["_f"].to_numpy(np.int64)
+    rows_u = np.array([U.index(e) if e in U else -1 for e in b["Estado"].astype(str)], dtype=np.int64)
+    # lojas ligadas de cada filial (já com a configuração da Concorrência)
+    pares = pd.DataFrame({"f": np.asarray(h["fil_conc_f"]).astype(np.int64), "k": np.asarray(h["fil_conc_k"]).astype(np.int64)}).drop_duplicates()
+    pares = pares[pares["f"].isin(np.unique(rows_f))]
+    fu = pd.DataFrame({"f": rows_f, "u": rows_u}).drop_duplicates("f")
+    pares = pares.merge(fu, on="f")
+    # coletas dos produtos da grade nos estados das filiais, só das lojas ligadas a alguma filial da grade
+    P = np.unique(rows_p)
+    m = np.isin(np.asarray(h["dP"]), P) & np.isin(np.asarray(h["dU"]), np.unique(rows_u)) & np.isin(np.asarray(h["dK"]), pares["k"].unique())
+    D = pd.DataFrame({"p": np.asarray(h["dP"])[m].astype(np.int64), "u": np.asarray(h["dU"])[m].astype(np.int64),
+                      "k": np.asarray(h["dK"])[m].astype(np.int64), "t": np.asarray(h["dT"])[m].astype(np.int64),
+                      "v": np.asarray(h["dV"])[m].astype(np.int64), "a": np.asarray(h["dA"])[m].astype(np.int64),
+                      "tp": (np.asarray(h["dTp"])[m] if "dTp" in h else np.zeros(int(m.sum()))).astype(np.int64)})
+    D = D[D["v"] > 0]
+    # grade: menor preço do dia entre as lojas ligadas da filial (tipos válidos e corte de erro)
+    linhas = pd.DataFrame({"r": np.arange(len(b)), "p": rows_p, "f": rows_f, "cu": b["cu"].to_numpy(float)})
+    V = D[D["tp"].isin(TIPOS_OK_V3)].merge(pares, on=["k", "u"]).merge(linhas, on=["p", "f"])
+    vv, cuv, av = V["v"].to_numpy(float) / 100, V["cu"].to_numpy(float), V["a"].to_numpy(float) / 100
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mg = np.where(vv > 0, (vv - cuv) / vv, np.nan)
+    ok = (mg >= -0.40 - 1e-9) & (mg <= 0.60 + 1e-9) & ~((av > 0) & (av > vv + 1e-9))
+    V = V[ok].sort_values(["r", "t", "v"]).drop_duplicates(["r", "t"])
+    # coletas brutas das lojas para o gráfico do item: produto x estado x loja x dia (todas as coletas)
+    pp = pd.Series(range(len(prod_l)), index=prod_l)
+    cod_p = b.drop_duplicates("_p").set_index("_p")["Produto"].astype(str)
+    D["pi"] = [ppos[cod_p[x]] for x in D["p"]]
+    ks = sorted(set(D["k"].tolist()) | set(V["k"].tolist()))
+    kpos = {k: i for i, k in enumerate(ks)}
+    K = [str(h["K"][k]) if k < len(h["K"]) else str(k) for k in ks]
+    KE = [str(h["KE"][k]) if "KE" in h and k < len(h["KE"]) and str(h["KE"][k]).strip() else K[i] for i, k in enumerate(ks)]
+    ufs_l = [U[u] for u in sorted(set(rows_u.tolist())) if u >= 0]
+    upos = {U.index(x): i for i, x in enumerate(ufs_l)}
+    fk = pares.assign(fi=[fpos.get(x, -1) for x in pd.Series(b["Filial"].astype(str).to_numpy(), index=rows_f).groupby(level=0).first().reindex(pares["f"]).fillna("").astype(str)])
+    fk = fk[fk["fi"] >= 0]
+    # nosso PDV do estado por dia
+    o = {"p": [], "u": [], "t": [], "v": []}
+    if {"oP", "oU", "oT", "oV"}.issubset(h) and len(h["oP"]):
+        mo = np.isin(np.asarray(h["oP"]), P) & np.isin(np.asarray(h["oU"]), list(upos)) & (np.asarray(h["oT"]) != 255)
+        od = pd.DataFrame({"p": np.asarray(h["oP"])[mo].astype(np.int64), "u": np.asarray(h["oU"])[mo].astype(np.int64),
+                           "t": np.asarray(h["oT"])[mo].astype(np.int64), "v": np.asarray(h["oV"])[mo].astype(np.int64)})
+        od = od[od["v"] > 0].groupby(["p", "u", "t"])["v"].mean().round().reset_index()
+        o = {"p": [ppos[cod_p[x]] for x in od["p"]], "u": [upos[int(x)] for x in od["u"]], "t": od["t"].astype(int).tolist(), "v": od["v"].astype(int).tolist()}
+    kv = b["_kv"].to_numpy(np.int64) if "_kv" in b else np.full(len(b), -1)
+    dados = {
+        "T": [str(x) for x in h.get("T", [])], "ufs": ufs_l, "fil": fil_l, "prod": prod_l, "K": K, "KE": KE,
+        "r": {"f": [fpos[x] for x in b["Filial"].astype(str)], "p": [ppos[x] for x in b["Produto"].astype(str)],
+              "u": [upos.get(int(x), -1) for x in rows_u], "cat": sv("Categoria"), "dep": sv("Departamento"), "comp": sv("Comprador"),
+              "cesta": [1 if x == "CESTA" else 0 for x in sv("Cesta")], "curva": curva.astype(int).tolist(),
+              "cu": num("cu"), "vm": num("vm"), "am": num("am"), "tpdv": sv("Tipo de preço PDV"),
+              "mk": num("mk"), "amk": num("amk"), "kv": [kpos.get(int(x), -1) for x in kv], "dpq": sv("Data pesquisa"), "tpq": sv("Tipo de preço"),
+              "mo": num("mo"), "ma": num("ma"), "mconc": sv("moda_conc"), "venda": num("venda", 0), "est": num("estoque", 0), "dde": num("dde", 0)},
+        "g": {"r": V["r"].astype(int).tolist(), "t": V["t"].astype(int).tolist(), "v": V["v"].astype(int).tolist(),
+              "a": V["a"].astype(int).tolist(), "k": [kpos[int(x)] for x in V["k"]], "tp": V["tp"].astype(int).tolist()},
+        "c": {"p": D["pi"].astype(int).tolist(), "u": [upos[int(x)] for x in D["u"]], "k": [kpos[int(x)] for x in D["k"]],
+              "t": D["t"].astype(int).tolist(), "v": D["v"].astype(int).tolist(), "a": D["a"].astype(int).tolist(), "tp": D["tp"].astype(int).tolist()},
+        "fk": {"f": fk["fi"].astype(int).tolist(), "k": [kpos.get(int(x), -1) for x in fk["k"]]},
+        "o": o,
+        "OG": [str(x) for x in h.get("OG", [])],
+    }
+    return _gz(dados), {"linhas": int(len(b)), "celulas": int(len(V)), "coletas": int(len(D)), "filiais": len(fil_l), "produtos": len(prod_l)}
