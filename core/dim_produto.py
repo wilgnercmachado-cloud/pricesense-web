@@ -65,12 +65,12 @@ def _registros(lote: pd.DataFrame) -> list[dict]:
 
 
 def importar(df: pd.DataFrame, progresso=None) -> dict:
-    ins = upd = 0
+    ins = upd = ign = 0
     total = len(df)
     for i in range(0, total, LOTE):
         r = db.sb().rpc("importar_dim_produto", {"dados": _registros(df.iloc[i:i + LOTE])}).execute()
         d = r.data or {}
-        ins += int(d.get("inseridos", 0)); upd += int(d.get("atualizados", 0))
+        ins += int(d.get("inseridos", 0)); upd += int(d.get("atualizados", 0)); ign += int(d.get("ignorados", 0))
         if progresso:
             progresso(min(total, i + LOTE), total)
     try:
@@ -78,4 +78,4 @@ def importar(df: pd.DataFrame, progresso=None) -> dict:
         up.dimensao.clear()
     except Exception:
         pass
-    return {"inseridos": ins, "atualizados": upd, "total": total}
+    return {"inseridos": ins, "atualizados": upd, "ignorados": ign, "total": total}
