@@ -163,6 +163,7 @@ if admin_on and pagina.url_path != "admin" and not LOCAL:
             st.html(f"<div class='ps-aviso'><i class='ps-live'></i><div><b>{titulo}</b><span>{nomes}</span></div></div>")
             c1, c2 = st.columns(2)
             if c1.button("Revisar", type="primary", width="stretch", key="aviso_ir"):
+                st.session_state.adm_topico = "aprovacoes" if ups == len(fila) else "pessoas"     # abre direto o tópico do pedido
                 st.switch_page(p["admin"])
             if c2.button("Depois", width="stretch", key="aviso_depois"):
                 st.session_state._aviso_dispensado = len(fila)
