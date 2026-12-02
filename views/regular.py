@@ -71,17 +71,111 @@ def _relatorio_padrao() -> dict | None:
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
-def _com_1067(base_id: str, em_1067: str, _df: pd.DataFrame, _meta: dict, _pacote: dict, versao: str = "") -> tuple[pd.DataFrame, dict]:
-    """Base do HTML somada à 1067 (sem mexer na cópia em cache do HTML). A versão do leitor entra na chave: uma regra nova do
-    vencedor (gmat_reader.VERSAO) refaz a conta; sem ela, a base somada à 1067 ficava com a conta antiga até reiniciar o app."""
-    from core import pesquisa_1067 as p67
-    ext = p67.para_indices(_pacote, _df, _meta["coletas"]["K"])
-    df = _df.assign()                                     # cópia rasa: só as colunas do vencedor são trocadas
-    recorte = gr.aplicar_vencedor(df, _meta["coletas"], ext)
-    hist = _hist_com_1067(_meta.get("hist"), ext, _df, _meta.get("atualizado"))
-    gr.aplicar_moda(df, hist)                             # moda refeita com as coletas da 1067
-    return df, dict(_meta, recorte=recorte, hist=hist,
-                    p1067={**_pacote["meta"], "na_base": int(len(ext["p"])), "fora_da_base": ext["fora_da_base"]})
+def _ajustada(base_id: str, em_1067: str, versao_conc: str, versao: str, _df: pd.DataFrame, _meta: dict, _pacote: dict | None,
+              _cfg: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Base do HTML somada à 1067 e com a configuração da aba Concorrência (lojas desligadas e indexadas), sem mexer na
+    cópia em cache do HTML. Refeita quando muda a 1067, a configuração ou a regra do vencedor (gmat_reader.VERSAO)."""
+    from core import concorrencia as cc
+    ext = None
+    hist = _meta.get("hist")
+    if _pacote:
+        from core import pesquisa_1067 as p67
+        ext = p67.para_indices(_pacote, _df, _meta["coletas"]["K"])
+        hist = _hist_com_1067(hist, ext, _df, _meta.get("atualizado"))
+    meta = dict(_meta, hist=hist)
+    if _pacote:
+        meta["p1067"] = {**_pacote["meta"], "na_base": int(len(ext["p"])), "fora_da_base": ext["fora_da_base"]}
+    assoc = proprios = curva = None
+    if hist and {"fil_conc_f", "fil_conc_k"}.issubset(hist):
+        meta["pares_historico"] = (np.asarray(hist["fil_conc_f"]), np.asarray(hist["fil_conc_k"]))   # lista da aba Concorrência
+        if not _cfg.empty:
+            fmap = {cc.codigo(n): int(f) for n, f in zip(_df["Filial"].astype(str), _df["_f"].to_numpy())}
+            assoc, proprios = cc.pares(hist, _cfg, fmap)
+            if (assoc[["pa", "pb", "pc"]].to_numpy() != 0).any():
+                curva = cc.curva_itens(_df)
+    df = _df.assign()                                     # cópia rasa: só as colunas do vencedor e da moda são trocadas
+    meta["recorte"] = gr.aplicar_vencedor(df, _meta["coletas"], ext, assoc=assoc, curva=curva)
+    if proprios is not None:                              # gráfico e cenário crítico: só as lojas ligadas da filial
+        hist = dict(hist, fil_conc_f=proprios["f"].to_numpy(np.int32), fil_conc_k=proprios["k"].to_numpy(np.int32))
+        meta["hist"] = hist
+    gr.aplicar_moda(df, hist, assoc=assoc, curva=curva)
+    return df, meta
+
+
+def _versao_conc() -> str:
+    from core import concorrencia as cc
+    return cc.versao(cc.configuracao())
+
+
+def _aba_concorrencia(df_all: pd.DataFrame, meta: dict) -> None:
+    """Lojas concorrentes que cada filial acompanha (todas do histórico, começam ligadas) e indexação de lojas de outras
+    filiais com percentual por curva. Vale para todos; só administrador altera."""
+    from core import concorrencia as cc
+    h = meta.get("hist") or {}
+    pf, pk = meta.get("pares_historico") or ((), ())
+    if not len(pf) or not h.get("K"):
+        st.caption("A base atual não traz as lojas concorrentes por filial.")
+        return
+    admin = auth.eh_admin()
+    st.caption("Lojas que a filial já pesquisou no histórico. Desligue as que não são mais da filial: elas saem do preço vencedor, "
+               "da moda, do gráfico e do cenário crítico. Indexação: some à filial uma loja de outra filial, com um percentual "
+               "sobre o preço dela por curva do item. Vale para todos os usuários" + ("." if admin else "; só administrador altera."))
+    fil = df_all[["_f", "Filial", "Estado"]].drop_duplicates("_f")
+    ufs = sorted(fil["Estado"].astype(str).unique())
+    c1, c2 = st.columns([1, 2])
+    uf = c1.selectbox("Estado", ufs, key="cc_uf")
+    fl = fil[fil["Estado"].astype(str) == uf].sort_values("Filial")
+    nome_f = c2.selectbox("Filial", fl["Filial"].astype(str).tolist(), key="cc_fil")
+    if not nome_f:
+        return
+    f_idx = int(fl.loc[fl["Filial"].astype(str) == nome_f, "_f"].iloc[0])
+    f_cod = cc.codigo(nome_f)
+    K = list(h["K"])
+    cfg = cc.configuracao()
+    cfg_f = cfg[cfg["filial"].astype("int64") == f_cod] if len(cfg) and f_cod is not None else cfg.iloc[0:0]
+    desl = set(cfg_f.loc[~cfg_f["ativo"], "concorrente"].astype(int))
+    # lojas do histórico da filial, com coletas e última coleta no estado
+    ks = sorted({int(k) for f, k in zip(np.asarray(pf), np.asarray(pk)) if int(f) == f_idx})
+    U, T = list(h.get("U") or []), list(h.get("T") or [])
+    u = U.index(uf) if uf in U else -1
+    m = (np.asarray(h["dU"]) == u) & np.isin(np.asarray(h["dK"]), ks) if u >= 0 else np.zeros(len(h["dU"]), bool)
+    est = pd.DataFrame({"k": np.asarray(h["dK"])[m].astype(int), "t": np.asarray(h["dT"])[m].astype(int)}).groupby("k")["t"].agg(["size", "max"])
+    lojas = pd.DataFrame({"Acompanhar": [cc.codigo(K[k]) not in desl for k in ks], "Loja concorrente": [str(K[k]) for k in ks],
+                          "Coletas": [int(est["size"].get(k, 0)) for k in ks],
+                          "Última": [T[int(est["max"][k])] if k in est.index and int(est["max"][k]) < len(T) else "sem coleta" for k in ks]})
+    st.markdown(f"**{len(ks)} {'loja' if len(ks) == 1 else 'lojas'} no histórico da filial**")
+    ed = st.data_editor(lojas, key=f"cc_lojas_{f_cod}", hide_index=True, width="stretch", disabled=not admin or ["Loja concorrente", "Coletas", "Última"],
+                        column_config={"Acompanhar": st.column_config.CheckboxColumn("Ligada", width=72),
+                                       "Loja concorrente": st.column_config.TextColumn("Loja concorrente", width="medium"),
+                                       "Coletas": st.column_config.NumberColumn("Coletas", width=70, help="Coletas da loja no estado, no histórico"),
+                                       "Última": st.column_config.TextColumn("Última", width=60, help="Última coleta da loja no estado")})
+    # indexação
+    opcoes = sorted({str(n) for n in K if cc.codigo(n) is not None})
+    nome_cod = {cc.codigo(n): str(n) for n in K if cc.codigo(n) is not None}
+    idx_f = cfg_f[cfg_f["ativo"] & cfg_f["indexado"]]
+    tab_idx = pd.DataFrame({"Loja concorrente": [nome_cod.get(int(c), str(int(c))) for c in idx_f["concorrente"]],
+                            "% curva A": idx_f["pct_a"].astype(float).to_numpy(), "% curva B": idx_f["pct_b"].astype(float).to_numpy(),
+                            "% curva C": idx_f["pct_c"].astype(float).to_numpy()})
+    st.markdown("**Indexação**")
+    st.caption("Preço da loja x (1 + %) da curva do item entra na disputa do menor preço da filial. Ex.: 3 = 3% acima do preço dela; -2 = 2% abaixo.")
+    pct = lambda r: st.column_config.NumberColumn(r, min_value=-50.0, max_value=100.0, step=0.1, format="%.1f%%", default=0.0, width=70)
+    ei = st.data_editor(tab_idx, key=f"cc_idx_{f_cod}", hide_index=True, width="stretch", num_rows="dynamic" if admin else "fixed", disabled=not admin,
+                        column_config={"Loja concorrente": st.column_config.SelectboxColumn("Loja concorrente", options=opcoes, required=True, width="medium"),
+                                       "% curva A": pct("% A"), "% curva B": pct("% B"), "% curva C": pct("% C")})
+    if not admin:
+        return
+    if st.button("Salvar e recalcular", type="primary", width="stretch", icon=":material/save:", key=f"cc_salvar_{f_cod}"):
+        desligados = [cc.codigo(n) for n, a in zip(ed["Loja concorrente"], ed["Acompanhar"]) if not bool(a) and cc.codigo(n) is not None]
+        indexados = [{"concorrente": cc.codigo(r["Loja concorrente"]), "pct_a": float(r["% curva A"] or 0), "pct_b": float(r["% curva B"] or 0),
+                      "pct_c": float(r["% curva C"] or 0)} for _, r in ei.iterrows()
+                     if pd.notna(r["Loja concorrente"]) and cc.codigo(r["Loja concorrente"]) is not None]
+        try:
+            cc.salvar(f_cod, desligados, indexados, st.session_state.get("usuario_login", ""))
+            st.toast(f"{nome_f}: {len(desligados)} loja(s) desligada(s) e {len(indexados)} indexada(s). O preço vencedor e a sugestão do motor "
+                     "estão sendo recalculados.", icon=":material/check_circle:")
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Não foi possível salvar: {exc}. Rode o bloco 23 no SQL Editor do Supabase.")
 
 
 def _hist_com_1067(h: dict | None, ext: dict, df: pd.DataFrame, upd) -> dict | None:
@@ -130,8 +224,13 @@ def base_atual() -> tuple[pd.DataFrame, dict, dict] | None:
     df, meta = _base_publicada(rel["arquivo_path"], int(rel.get("partes") or 1), str(rel.get("atualizado_em")), gr.VERSAO)
     base_id = f"{rel.get('id')}:{rel.get('atualizado_em')}"
     pacote = p67.carregar(base_id)
-    if pacote and meta.get("coletas"):
-        df, meta = _com_1067(base_id, pacote["meta"]["em"], df, meta, pacote, gr.VERSAO)
+    from core import concorrencia as cc
+    cfg = cc.configuracao()
+    if meta.get("coletas") and (pacote or not cfg.empty):
+        df, meta = _ajustada(base_id, str(pacote["meta"]["em"]) if pacote else "", cc.versao(cfg), gr.VERSAO, df, meta, pacote, cfg)
+    elif meta.get("hist"):
+        h = meta["hist"]
+        meta = dict(meta, pares_historico=(np.asarray(h.get("fil_conc_f", [])), np.asarray(h.get("fil_conc_k", []))))
     return df, meta, rel
 
 
@@ -953,7 +1052,7 @@ def render() -> None:
                 ui.gaveta_topo("Filtros e ajustes", resumo)
                 modo = _modo_visao()
                 if modo == "pricing":
-                    a_fil, a_reg, a_aju, a_pp, a_up = st.tabs(["Filtros", "Regra", "Ajustes", "Universo PP", "Uploads"])
+                    a_fil, a_reg, a_aju, a_con, a_pp, a_up = st.tabs(["Filtros", "Regra", "Ajustes", "Concorrência", "Universo PP", "Uploads"])
                 else:
                     a_fil, a_up = st.tabs(["Filtros", "Preço target"])
                 with a_fil:
@@ -965,6 +1064,8 @@ def render() -> None:
                         _ajustes_mesa(df_all["Estado"].astype(str).nunique())
                     with a_up:
                         _uploads(rel, meta, df_all)
+                    with a_con:
+                        _aba_concorrencia(df_all, meta)
                     with a_pp:
                         st.caption("Low Price por categoria, linha e unidade de medida, por estado ou filial. A janela abre por cima da mesa.")
                         if st.button("Abrir o Universo PP", icon=":material/sell:", width="stretch", key="reg_pp_btn2"):
@@ -995,7 +1096,7 @@ def render() -> None:
         pass
     pp_cfg = up.configuracoes()
     _, pf_meta = pf.carregar()
-    versao = "|".join([str(rel.get("id")), str(rel.get("atualizado_em")), gr.VERSAO, str((meta.get("p1067") or {}).get("em")), str(pf_meta.get("atualizado_em")), str(pf_meta.get("linhas")),
+    versao = "|".join([str(rel.get("id")), str(rel.get("atualizado_em")), gr.VERSAO, str((meta.get("p1067") or {}).get("em")), _versao_conc(), str(pf_meta.get("atualizado_em")), str(pf_meta.get("linhas")),
                        str(len(props)), str(float(props["proporcao"].sum()) if len(props) else 0),
                        str(len(travas)), str(float(travas["margem_min"].sum()) if len(travas) else 0), str(travas["atualizado_em"].max() if len(travas) else ""),
                        st.session_state.get("usuario_login", ""), str(params.drop(columns=["atualizado_em", "atualizado_por"]).to_dict("records")) if len(params) else "",
