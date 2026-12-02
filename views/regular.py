@@ -874,8 +874,10 @@ def _abrir_backup(caminho: str, versao: str) -> dict:
 def render() -> None:
     st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:.75rem 1rem 0 1rem !important}"
             "@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
-            # o botão de verdade da gaveta fica fora da tela: quem o aciona é o botão "Filtros" da barra da mesa
-            ".st-key-reg_topo{position:fixed !important;top:0;left:-9999px;width:1px !important;height:1px;overflow:hidden;opacity:0;z-index:-1}"
+            # o botão de verdade da gaveta só sai da tela quando a mesa avisa que tem o seu botão "Filtros" (classe no html);
+            # se a mesa ainda for a versão antiga, ele continua visível no canto de cima e ninguém fica sem os filtros
+            ".st-key-reg_topo{position:fixed !important;top:12px;right:20px;z-index:1000002;width:auto !important;gap:6px}"
+            "html.ps-mesa-filtro .st-key-reg_topo{top:0;right:auto;left:-9999px;width:1px !important;height:1px;overflow:hidden;opacity:0;z-index:-1}"
             ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button,"
             ".st-key-reg_pp_abrir button{height:38px;min-height:38px;"
             "border-radius:19px;padding:0 12px;background:var(--ps-surface);border:1px solid var(--ps-line)}"
