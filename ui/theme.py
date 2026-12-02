@@ -394,6 +394,67 @@ html.ps-rail a[data-testid="stSidebarNavLink"] > span[label], html.ps-rail a[dat
 html.ps-rail a[data-testid="stSidebarNavLink"][aria-current="page"] { box-shadow: none; }
 header[data-testid="stHeader"] { height: 3.4rem !important; }
 @media (max-width: 900px) { html.ps-rail section[data-testid="stSidebar"] { width: 248px !important; min-width: 248px !important; } }
+
+/* ---- menu lateral v2 (02/12/2026): ícone em ladrilho, item ativo preenchido, rodapé com notificações, tela cheia e tema ---- */
+section[data-testid="stSidebar"] { background: linear-gradient(180deg, var(--ps-surface-solid), color-mix(in srgb, var(--ps-primary) 3%, var(--ps-surface-solid))) !important; }
+[data-testid="stNavSectionHeader"] { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600 !important;
+  margin: 20px 12px 6px !important; opacity: 1 !important; }
+[data-testid="stNavSectionHeader"] * { color: var(--ps-faint) !important; }
+a[data-testid="stSidebarNavLink"] { height: 44px !important; border-radius: 13px !important; padding: 0 10px 0 7px !important; gap: 12px !important;
+  border: 1px solid transparent !important; box-shadow: none !important; transition: background .15s, border-color .15s, color .15s !important; }
+a[data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] { width: 30px; height: 30px; flex: none; display: grid !important; place-items: center;
+  border-radius: 9px; font-size: 18px !important; color: var(--ps-muted) !important; background: var(--ps-raised);
+  transition: background .15s, color .15s, box-shadow .15s; }
+a[data-testid="stSidebarNavLink"]:hover { background: var(--ps-raised) !important; border-color: var(--ps-line) !important; }
+a[data-testid="stSidebarNavLink"]:hover [data-testid="stIconMaterial"] { color: var(--ps-primary) !important; background: var(--ps-primary-soft); }
+a[data-testid="stSidebarNavLink"][aria-current="page"] { background: var(--ps-primary-soft) !important; border-color: color-mix(in srgb, var(--ps-primary) 22%, transparent) !important; box-shadow: none !important; }
+a[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] { color: #fff !important;
+  background: linear-gradient(135deg, var(--ps-primary), color-mix(in srgb, var(--ps-primary) 55%, var(--ps-up)));
+  box-shadow: 0 6px 14px -7px var(--ps-primary); }
+a[data-testid="stSidebarNavLink"]:focus-visible { outline: 2px solid var(--ps-primary) !important; outline-offset: 1px; }
+html.ps-rail a[data-testid="stSidebarNavLink"] { padding: 0 !important; height: 44px !important; }
+html.ps-rail a[data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] { width: 34px; height: 34px; }
+html.ps-rail a[data-testid="stSidebarNavLink"][aria-current="page"] { background: transparent !important; border-color: transparent !important; }
+[data-testid="stSidebarContent"] { padding-bottom: 88px !important; }
+html.ps-rail [data-testid="stSidebarContent"] { padding-bottom: 176px !important; }
+section[data-testid="stSidebar"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 12px; height: 56px; border-radius: 16px;
+  background: var(--ps-raised); border: 1px solid var(--ps-line); pointer-events: none; }
+html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; height: 150px; }
+/* os três botões ficam sobre o rodapé do menu (fixos, como antes ficavam no topo) */
+.st-key-ps_sino, #ps-fs, .st-key-ps_tema { position: fixed !important; top: auto !important; right: auto !important; bottom: 20px !important; z-index: 1000003 !important; }
+.st-key-ps_sino { left: 22px !important; }
+#ps-fs { left: 92px !important; }
+.st-key-ps_tema { left: 162px !important; }
+.st-key-ps_sino [data-testid="stPopoverButton"], #ps-fs, .st-key-ps_tema button { width: 64px !important; min-width: 64px !important; height: 40px !important;
+  min-height: 40px !important; padding: 0 !important; border-radius: 12px !important; background: transparent !important; border: 1px solid transparent !important;
+  box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; display: grid !important; place-items: center;
+  color: var(--ps-ink); transform: none !important; transition: background .15s, border-color .15s, color .15s !important; animation: none !important; }
+.st-key-ps_sino [data-testid="stPopoverButton"]:hover, #ps-fs:hover, .st-key-ps_tema button:hover { background: var(--ps-surface-solid) !important;
+  border-color: var(--ps-line) !important; color: var(--ps-primary) !important; }
+.st-key-ps_sino [data-testid="stPopoverButton"]:hover [data-testid="stIconMaterial"], .st-key-ps_tema button:hover [data-testid="stIconMaterial"] { color: var(--ps-primary) !important; }
+#ps-fs svg { width: 19px; height: 19px; }
+.st-key-ps_sino [data-testid="stPopoverButton"] > div { position: static !important; }
+.st-key-ps_sino [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] { position: absolute; top: 3px; right: 12px; }
+.st-key-ps_sino [data-testid="stPopoverButton"] { position: relative !important; }
+.st-key-ps_sino [data-testid="stPopoverButton"] > div > div[aria-hidden="true"] { display: none !important; }
+html.ps-rail .st-key-ps_sino, html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema { left: 18px !important; }
+html.ps-rail .st-key-ps_tema { bottom: 20px !important; }
+html.ps-rail #ps-fs { bottom: 66px !important; }
+html.ps-rail .st-key-ps_sino { bottom: 112px !important; }
+html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"], html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema button { width: 40px !important; min-width: 40px !important; }
+html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] { right: -2px; top: -4px; }
+/* a faixa do topo some: o conteúdo sobe (o cabeçalho continua existindo, transparente, para o botão do menu no celular) */
+header[data-testid="stHeader"] { background: transparent !important; border: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
+header[data-testid="stHeader"]::after, header[data-testid="stHeader"]::before { display: none !important; }
+header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointer-events: auto; }
+[data-testid="stMainBlockContainer"] { padding-top: 1.6rem; }
+@media (max-width: 760px) {
+  section[data-testid="stSidebar"]::after { display: none; }
+  .st-key-ps_sino, #ps-fs, .st-key-ps_tema { top: 9px !important; bottom: auto !important; left: auto !important; }
+  .st-key-ps_tema { right: 12px !important; } #ps-fs { right: 84px !important; } .st-key-ps_sino { right: 156px !important; }
+  [data-testid="stMainBlockContainer"] { padding-top: 4.6rem; }
+}
 """
 
 
