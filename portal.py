@@ -113,7 +113,7 @@ if auth.pode_publicar() and not db.modo_local():
 
 p["perfil"] = st.Page(perfil.render, title="Meu perfil", icon=":material/person:", url_path="perfil")
 conta = [p["perfil"]]
-if admin_on:
+if admin_on or admin.pode_ver():           # analista do Pricing também entra (configuração do Pricing, com aprovação)
     p["admin"] = st.Page(admin.render, title="Administração", icon=":material/admin_panel_settings:", url_path="admin")
     conta.append(p["admin"])
 p["sair"] = st.Page(_sair, title="Sair", icon=":material/logout:", url_path="sair")

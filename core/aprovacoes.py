@@ -9,7 +9,8 @@ import uuid
 from core import db
 
 TIPOS = {"profimetrics": "Regras de margem (Profimetrics)", "proporcoes": "Base PROP% (proporcionais)", "trava": "Trava mínima (acordo)", "parametros": "Regra de Negócio (formato, curvas e delta)", "universo_pp": "Universo PP (Primeiro Preço)",
-         "margens": "Nova margem objetiva, mínima e máxima", "target": "Preço target (fornecedor)"}
+         "margens": "Nova margem objetiva, mínima e máxima", "target": "Preço target (fornecedor)",
+         "concorrencia": "Concorrência da filial (lojas ligadas e indexadas)"}
 
 
 def enviar(tipo: str, usuario: str, nome_arquivo: str, conteudo: bytes, resumo: dict) -> str:
@@ -90,6 +91,16 @@ def aprovar(pedido: dict, admin: str, progresso=None, itens_editados: list[dict]
         try:
             nt.enviar([pedido["usuario"]], "target_aprovado", "Preço target aprovado",
                       f"{admin} aprovou o seu arquivo de preço target: {msg}. Já vale na PriceMetrics.")
+        except Exception:
+            pass
+    elif pedido["tipo"] == "concorrencia":
+        import json
+        from core import concorrencia as cc, notificacoes as nt
+        p = json.loads(bruto.getvalue())
+        n = cc.salvar(int(p["filial"]), [int(x) for x in p.get("desligados", [])], p.get("indexados", []), admin)
+        msg = f"{p.get('nome', p['filial'])}: {len(p.get('desligados', []))} loja(s) desligada(s) e {len(p.get('indexados', []))} indexada(s)"
+        try:
+            nt.enviar([pedido["usuario"]], "concorrencia_aprovada", "Concorrência aprovada", f"{admin} aprovou a sua mudança de concorrência: {msg}.")
         except Exception:
             pass
     elif pedido["tipo"] == "trava":

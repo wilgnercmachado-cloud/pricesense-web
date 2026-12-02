@@ -1871,6 +1871,12 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const VIS0 = A.visao || {};
   if (VIS0.rnd && REGRA_RND[VIS0.rnd]) { RND = VIS0.rnd; VC = tabelaVC(REGRA_RND[RND]); }
   if (A.historico && A.estado && REGRA_RND[A.estado.rnd]) { RND = A.estado.rnd; VC = tabelaVC(REGRA_RND[RND]); }
+  /* regra do time (Administração > Arredondamento e piso, 02/12/2026): vale para todos e manda sobre o que estava no navegador;
+     o backup aberto continua com a regra do dia em que foi gravado */
+  if (A.time && !A.historico) {
+    if (REGRA_RND[A.time.rnd]) { RND = A.time.rnd; VC = tabelaVC(REGRA_RND[RND]); }
+    D.ufs.forEach((u, k) => { const p = (A.time.piso || {})[u]; PISO[k] = p ? { cesta: +p.cesta, sem: +p.sem } : { cesta: -15, sem: 0 }; });
+  }
   /* grava só o que mudou neste recorte e preserva ajustes de outras filiais/estados já salvos */
   /* grava só o que mudou: salvar(i) para um item; salvar() varre tudo (ações em massa). A escrita no navegador é agrupada. */
   let gravarT = null;

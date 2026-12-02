@@ -205,12 +205,34 @@ def _aba_dimensao() -> None:
                       if res.get('ignorados') else "") + "Nada foi apagado.", icon=":material/check_circle:")
 
 
+def pode_ver() -> bool:
+    """Administração: administrador vê tudo; analista do Pricing (setor PRICE com a PriceMetrics) vê a configuração do
+    Pricing e envia para aprovação (02/12/2026)."""
+    if auth.eh_admin():
+        return True
+    setor = str(st.session_state.get("usuario_setor") or "").strip().upper()
+    return (setor.startswith("PRICE") or setor == "PRICING") and auth.pode("Pricing Regular")
+
+
+CONFIG = ("concorrencia", "regra", "arredondamento", "universo_pp", "uploads")
+
+
 def render() -> None:
-    if not auth.eh_admin():
+    admin = auth.eh_admin()
+    if not pode_ver():
         ui.cabecalho("Administração")
-        ui.vazio("Área restrita", "Só administradores acessam esta página.")
+        ui.vazio("Área restrita", "Só administradores e o time de Pricing acessam esta página.")
         return
-    ui.cabecalho("Administração", "Acessos, aprovações, pesquisa, cadastro de produtos e sistema, cada um no seu tópico.")
+    if not admin:
+        ui.cabecalho("Administração", "Configuração do Pricing: consulte e envie mudanças para aprovação do administrador.")
+        topico = st.session_state.get("adm_topico")
+        if topico not in CONFIG:
+            _topicos_config(admin)
+            return
+        _cabeca_topico(topico)
+        _abrir_config(topico, admin)
+        return
+    ui.cabecalho("Administração", "Acessos, aprovações, configuração do Pricing, cadastro de produtos e sistema, cada um no seu tópico.")
     try:
         usuarios = db.listar_usuarios()
     except Exception as exc:
@@ -252,6 +274,42 @@ def render() -> None:
         _aba_dimensao()
     elif topico == "sistema":
         _painel_trafego(aberto=True)
+    elif topico in CONFIG:
+        _abrir_config(topico, admin)
+
+
+def _abrir_config(topico: str, admin: bool) -> None:
+    from views import admin_config as cf
+    if topico == "concorrencia":
+        a1, a2 = st.tabs(["Por filial", "Todas as associações"]) if admin else (st.container(), None)
+        with a1:
+            cf.concorrencia(admin)
+        if a2 is not None:
+            with a2:
+                _aba_concorrentes()
+    elif topico == "regra":
+        cf.regra()
+    elif topico == "arredondamento":
+        cf.arredondamento(admin)
+    elif topico == "universo_pp":
+        cf.universo_pp()
+    elif topico == "uploads":
+        cf.uploads()
+        if not admin:
+            st.caption("Seus envios entram na base depois da aprovação do administrador.")
+
+
+def _topicos_config(admin: bool) -> None:
+    st.html(_CSS_TOPICOS)
+    st.html("<div class='ps-grupo'>Configuração do Pricing</div>")
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        _cartao_topico("concorrencia")
+        _cartao_topico("arredondamento")
+        _cartao_topico("uploads")
+    with c2:
+        _cartao_topico("regra")
+        _cartao_topico("universo_pp")
 
 
 # ------------------------------------------------------------------ tópicos (como o Painel Admin do PriceGo)
@@ -259,6 +317,11 @@ TOPICOS = {
     "pessoas": ("Pessoas", "Aprovar acessos, permissões e bloqueios", "pessoas", "#6C5CE7"),
     "aprovacoes": ("Aprovações", "Uploads, Regra de Negócio, Universo PP, target, PROP% e clusters", "lista", "#2F6BFF"),
     "pesquisa": ("Pesquisa", "Concorrentes associados a cada filial e última coleta", "loja", "#0E9F6E"),
+    "concorrencia": ("Concorrência", "Lojas que cada filial acompanha e indexação por curva", "radar", "#0E9F6E"),
+    "regra": ("Regra de Negócio", "Mercado − 0,01 ou curva de venda e delta seguro, por estado ou filial", "regra", "#7C3AED"),
+    "arredondamento": ("Arredondamento e piso", "Regra de centavos e piso de margem do time", "moeda", "#0891B2"),
+    "universo_pp": ("Universo PP", "Primeiro Preço: Low Price por categoria, linha e unidade", "etiqueta", "#DB2777"),
+    "uploads": ("Uploads de regras", "Profimetrics, proporções, trava mínima e preço target", "enviar", "#2F6BFF"),
     "cadastro": ("Cadastro de produtos", "Importar a dimensão de produtos: linha e unidade de medida", "caixa", "#D97706"),
     "sistema": ("Sistema", "Tráfego do banco hoje e modo econômico", "engrenagem", "#64748B"),
 }
@@ -289,6 +352,8 @@ _CSS_TOPICOS = """<style>
 .ps-trilha p{margin:2px 0 0;color:var(--ps-muted);font-size:.86rem}
 .ps-trilha .ps-top-ic{width:40px;height:40px;border-radius:12px}
 .st-key-adm_voltar button{border-radius:11px;height:38px}
+.ps-grupo{display:flex;align-items:center;gap:10px;margin:22px 2px 2px;font-size:.78rem;font-weight:650;letter-spacing:.04em;color:var(--ps-faint)}
+.ps-grupo::after{content:'';flex:1;height:1px;background:var(--ps-line)}
 </style>"""
 
 
@@ -321,13 +386,13 @@ def _topicos(pendentes, ativos, online, bloqueados, pedidos_cluster, uploads) ->
         _cartao_topico("pessoas", contagem=len(pendentes) or len(ativos), alerta=bool(pendentes),
                        nota=(f"{len(pendentes)} pedido{'s' if len(pendentes) != 1 else ''} de acesso esperando você" if pendentes
                              else f"{len(ativos)} ativos, {len(bloqueados)} bloqueado{'s' if len(bloqueados) != 1 else ''}"))
-        _cartao_topico("pesquisa")
         _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
                        barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
     with c2:
         _cartao_topico("aprovacoes", contagem=aprov, alerta=bool(aprov),
                        nota=(f"{aprov} pedido{'s' if aprov != 1 else ''} para revisar" if aprov else None) or TOPICOS["aprovacoes"][1])
         _cartao_topico("cadastro")
+    _topicos_config(True)
 
 
 def _cabeca_topico(chave: str) -> None:
