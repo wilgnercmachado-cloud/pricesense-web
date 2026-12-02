@@ -75,7 +75,7 @@ def _linha_usuario(u: dict) -> None:
                 st.rerun()
 
 
-def _painel_trafego() -> None:
+def _painel_trafego(aberto: bool = False) -> None:
     """Consumo do dia da cota de tráfego do Supabase (plano gratuito: 5 GB por mês, cerca de 160 MB por dia)."""
     from core import db, trafego
     if db.modo_local():
@@ -84,7 +84,7 @@ def _painel_trafego() -> None:
     pct = min(r["mb"] / r["limite"], 1.0) if r["limite"] else 0
     with st.expander(f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB"
                      + (" · modo econômico ligado" if trafego.economia() else ""),
-                     icon=":material/speed:", expanded=trafego.economia()):
+                     icon=":material/speed:", expanded=aberto or trafego.economia()):
         st.progress(pct)
         st.caption(f"Medido pelo servidor desde {r['desde']}. Passando de {r['limite']} MB no dia, o site entra em modo "
                    "econômico até a meia-noite: o ao vivo pausa e o chat e o sininho atualizam com menos frequência. "
@@ -210,7 +210,7 @@ def render() -> None:
         ui.cabecalho("Administração")
         ui.vazio("Área restrita", "Só administradores acessam esta página.")
         return
-    ui.cabecalho("Administração", "Aprove acessos, ajuste permissões e revise pedidos de mapeamento de cluster.")
+    ui.cabecalho("Administração", "Acessos, aprovações, pesquisa, cadastro de produtos e sistema, cada um no seu tópico.")
     try:
         usuarios = db.listar_usuarios()
     except Exception as exc:
@@ -227,121 +227,222 @@ def render() -> None:
     from core import aprovacoes as ap
     uploads = ap.pendentes()
 
+    topico = st.session_state.get("adm_topico")
+    if topico not in TOPICOS:
+        _topicos(pendentes, ativos, online, bloqueados, pedidos_cluster, uploads)
+        return
+    _cabeca_topico(topico)
+    if topico == "pessoas":
+        a1, a2, a3 = st.tabs([f"Solicitações ({len(pendentes)})", f"Usuários ({len(ativos)})", f"Bloqueados ({len(bloqueados)})"])
+        with a1:
+            _sec_solicitacoes(pendentes)
+        with a2:
+            _sec_usuarios(ativos)
+        with a3:
+            _sec_bloqueados(bloqueados)
+    elif topico == "aprovacoes":
+        a1, a2 = st.tabs([f"Uploads e regras ({len(uploads)})", f"Clusters ({len(pedidos_cluster)})"])
+        with a1:
+            _sec_uploads(uploads)
+        with a2:
+            _sec_clusters(pedidos_cluster)
+    elif topico == "pesquisa":
+        _aba_concorrentes()
+    elif topico == "cadastro":
+        _aba_dimensao()
+    elif topico == "sistema":
+        _painel_trafego(aberto=True)
+
+
+# ------------------------------------------------------------------ tópicos (como o Painel Admin do PriceGo)
+TOPICOS = {
+    "pessoas": ("Pessoas", "Aprovar acessos, permissões e bloqueios", "pessoas", "#6C5CE7"),
+    "aprovacoes": ("Aprovações", "Uploads, Regra de Negócio, Universo PP, target, PROP% e clusters", "lista", "#2F6BFF"),
+    "pesquisa": ("Pesquisa", "Concorrentes associados a cada filial e última coleta", "loja", "#0E9F6E"),
+    "cadastro": ("Cadastro de produtos", "Importar a dimensão de produtos: linha e unidade de medida", "caixa", "#D97706"),
+    "sistema": ("Sistema", "Tráfego do banco hoje e modo econômico", "engrenagem", "#64748B"),
+}
+
+_CSS_TOPICOS = """<style>
+[class*='st-key-adm_top_']{position:relative}
+[class*='st-key-adm_ir_']{position:absolute !important;inset:0;z-index:3;margin:0 !important}
+[class*='st-key-adm_ir_'] [data-testid='stButton'],[class*='st-key-adm_ir_'] button{width:100% !important;height:100% !important;min-height:0 !important}
+[class*='st-key-adm_ir_'] button{opacity:0;cursor:pointer}
+.ps-top{display:grid;grid-template-columns:46px minmax(0,1fr) auto 16px;gap:14px;align-items:center;padding:16px 18px;min-height:92px;
+  border:1px solid var(--ps-line);border-radius:16px;background:var(--ps-surface);transition:border-color .18s,transform .18s,box-shadow .18s}
+[class*='st-key-adm_top_']:hover .ps-top{border-color:color-mix(in srgb,var(--c) 55%,var(--ps-line));transform:translateY(-1px);
+  box-shadow:0 14px 30px -22px var(--c)}
+[class*='st-key-adm_top_']:focus-within .ps-top{outline:2px solid var(--ps-primary);outline-offset:2px}
+.ps-top-ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.ps-top-ic .ps-ic{width:22px;height:22px}
+.ps-top h3{margin:0;font-size:1.02rem;font-weight:620;letter-spacing:-.01em;color:var(--ps-ink)}
+.ps-top p{margin:3px 0 0;font-size:.85rem;line-height:1.4;color:var(--ps-muted)}
+.ps-top-n{min-width:26px;height:26px;padding:0 9px;border-radius:13px;display:grid;place-items:center;font-size:.8rem;font-weight:650;
+  font-variant-numeric:tabular-nums;background:var(--ps-raised, color-mix(in srgb,var(--ps-ink) 6%,transparent));color:var(--ps-muted)}
+.ps-top-n.alerta{background:color-mix(in srgb,#F59E0B 18%,transparent);color:#B45309}
+.ps-top-seta{color:var(--ps-faint)}
+.ps-top-seta .ps-ic{width:16px;height:16px}
+.ps-top-barra{grid-column:2 / 4;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ps-ink) 8%,transparent);overflow:hidden;margin-top:-4px}
+.ps-top-barra i{display:block;height:100%;border-radius:3px;background:var(--c)}
+.ps-trilha{display:flex;align-items:center;gap:12px;margin:0}
+.ps-trilha h2{margin:0;font-size:1.15rem;font-weight:640;letter-spacing:-.015em}
+.ps-trilha p{margin:2px 0 0;color:var(--ps-muted);font-size:.86rem}
+.ps-trilha .ps-top-ic{width:40px;height:40px;border-radius:12px}
+.st-key-adm_voltar button{border-radius:11px;height:38px}
+</style>"""
+
+
+def _cartao_topico(chave: str, nota: str = "", contagem: int | None = None, alerta: bool = False, barra: float | None = None) -> None:
+    titulo, desc, icone, cor = TOPICOS[chave]
+    n = f"<span class='ps-top-n{' alerta' if alerta else ''}'>{ui.numero(contagem)}</span>" if contagem is not None else "<span></span>"
+    linha = f"<div class='ps-top-barra'><i style='width:{max(2, min(100, barra * 100)):.0f}%'></i></div>" if barra is not None else ""
+    with st.container(key=f"adm_top_{chave}"):
+        st.html(f"<div class='ps-top' style='--c:{cor}'><span class='ps-top-ic'>{ui._icone(icone)}</span>"
+                f"<div><h3>{ui.esc(titulo)}</h3><p>{ui.esc(nota or desc)}</p></div>{n}<span class='ps-top-seta'>{ui._icone('seta')}</span>{linha}</div>")
+        if st.button(f"Abrir {titulo}", key=f"adm_ir_{chave}"):
+            st.session_state.adm_topico = chave
+            st.rerun()
+
+
+def _topicos(pendentes, ativos, online, bloqueados, pedidos_cluster, uploads) -> None:
+    """Início da Administração: os números do dia e os tópicos, cada um abre a sua área."""
+    from core import trafego
+    st.html(_CSS_TOPICOS)
     ui.indicadores([
         ("Aguardando aprovação", len(pendentes), "relogio", "aviso" if pendentes else "neutro"),
         ("Usuários ativos", len(ativos), "pessoas", "primary"),
         ("Online agora", online, "sinal", "ok"),
-        ("Clusters para mapear", len(pedidos_cluster), "mapa", "alerta" if pedidos_cluster else "neutro"),
         ("Uploads para aprovar", len(uploads), "enviar", "aviso" if uploads else "neutro"),
     ])
+    r = trafego.resumo()
+    aprov = len(uploads) + len(pedidos_cluster)
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        _cartao_topico("pessoas", contagem=len(pendentes) or len(ativos), alerta=bool(pendentes),
+                       nota=(f"{len(pendentes)} pedido{'s' if len(pendentes) != 1 else ''} de acesso esperando você" if pendentes
+                             else f"{len(ativos)} ativos, {len(bloqueados)} bloqueado{'s' if len(bloqueados) != 1 else ''}"))
+        _cartao_topico("pesquisa")
+        _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
+                       barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
+    with c2:
+        _cartao_topico("aprovacoes", contagem=aprov, alerta=bool(aprov),
+                       nota=(f"{aprov} pedido{'s' if aprov != 1 else ''} para revisar" if aprov else None) or TOPICOS["aprovacoes"][1])
+        _cartao_topico("cadastro")
 
-    _painel_trafego()
-    abas = st.tabs([f"Solicitações ({len(pendentes)})", f"Usuários ({len(ativos)})",
-                    f"Clusters ({len(pedidos_cluster)})", f"Bloqueados ({len(bloqueados)})", f"Uploads ({len(uploads)})",
-                    "Concorrentes por filial", "Dimensão de produtos"])
 
-    with abas[5]:
-        _aba_concorrentes()
-    with abas[6]:
-        _aba_dimensao()
+def _cabeca_topico(chave: str) -> None:
+    titulo, desc, icone, cor = TOPICOS[chave]
+    st.html(_CSS_TOPICOS)
+    c1, c2 = st.columns([0.16, 1], vertical_alignment="center", gap="small")
+    if c1.button("Tópicos", icon=":material/arrow_back:", key="adm_voltar", width="stretch"):
+        st.session_state.adm_topico = None
+        st.rerun()
+    c2.html(f"<div class='ps-trilha' style='--c:{cor}'><span class='ps-top-ic'>{ui._icone(icone)}</span>"
+            f"<div><h2>{ui.esc(titulo)}</h2><p>{ui.esc(desc)}</p></div></div>")
 
-    with abas[4]:
-        if not uploads:
-            ui.vazio("Nenhum upload aguardando", "Regras do Profimetrics e bases PROP% enviadas por usuários aparecem aqui antes de ir para o Supabase.")
-        for u in uploads:
-            with st.container(border=True, key=f"psc_up_{u['id']}"):
-                c1, c2, c3 = st.columns([3, 0.8, 0.8], vertical_alignment="center")
-                res = ", ".join(f"{ui.numero(v)} {k}" if isinstance(v, (int, float)) else f"{k}: {v}" for k, v in (u.get("resumo") or {}).items())
-                c1.html(f"<b>{ui.esc(ap.TIPOS.get(u['tipo'], u['tipo']))}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>"
-                        f"{ui.esc(u.get('usuario'))} enviou {ui.esc(u.get('nome_arquivo') or '')}"
-                        f"{' em ' + ui.esc(str(u.get('criado_em'))[:16].replace('T', ' ')) if u.get('criado_em') else ''}"
-                        f"{': ' + ui.esc(res) if res else ''}</span>")
-                editados = None
-                if u.get("tipo") == "margens":                      # o administrador pode editar as margens antes de aprovar
-                    import json as _json
-                    import pandas as _pd
-                    try:
-                        ped = _json.loads(ap.conteudo(u))
-                        st.caption(f"Escopo: {ped.get('escopo')} · origem: {ped.get('origem')}" + (f" · observação: {ped.get('obs')}" if ped.get("obs") else "")
-                                   + ". Edite as margens antes de aprovar, se precisar; o solicitante recebe o aviso com as modificações.")
-                        tab = _pd.DataFrame([{"Produto": i["produto"], "Objetiva atual": i.get("obj_atual"), "Mínima atual": i.get("min_atual"),
-                                              "Máxima atual": i.get("max_atual"), "Nova objetiva": i["obj"], "Nova mínima": i["min"], "Nova máxima": i["max"]}
-                                             for i in ped["itens"]])
-                        ed = st.data_editor(tab, key=f"up_ed_{u['id']}", hide_index=True, width="stretch",
-                                            disabled=["Produto", "Objetiva atual", "Mínima atual", "Máxima atual"],
-                                            column_config={c: st.column_config.NumberColumn(c, format="%.1f%%") for c in tab.columns if c != "Produto"})
-                        editados = [{"produto": r["Produto"], "codigo": (ped["itens"][k].get("codigo") if k < len(ped["itens"]) else None),
-                                     "obj": float(r["Nova objetiva"]), "min": float(r["Nova mínima"]), "max": float(r["Nova máxima"])}
-                                    for k, (_, r) in enumerate(ed.iterrows())]
-                    except Exception as exc:
-                        st.error(f"Não foi possível abrir o pedido: {exc}", icon=":material/error:")
-                if c2.button("Aprovar", type="primary", key=f"up_ok_{u['id']}", width="stretch"):
-                    try:
-                        barra = st.progress(0.0, text="Gravando no Supabase")
-                        msg = ap.aprovar(u, st.session_state.get("usuario_login", ""), progresso=lambda x: barra.progress(x, text="Gravando no Supabase"),
-                                         itens_editados=editados)
-                        st.toast(f"Aprovado e gravado: {msg}.", icon=":material/check_circle:")
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"Não foi possível gravar: {exc}", icon=":material/error:")
-                if c3.button("Recusar", key=f"up_no_{u['id']}", width="stretch"):
-                    ap.recusar(u, st.session_state.get("usuario_login", ""))
+
+def _sec_uploads(uploads) -> None:
+    from core import aprovacoes as ap
+    if not uploads:
+        ui.vazio("Nenhum upload aguardando", "Regras do Profimetrics e bases PROP% enviadas por usuários aparecem aqui antes de ir para o Supabase.")
+    for u in uploads:
+        with st.container(border=True, key=f"psc_up_{u['id']}"):
+            c1, c2, c3 = st.columns([3, 0.8, 0.8], vertical_alignment="center")
+            res = ", ".join(f"{ui.numero(v)} {k}" if isinstance(v, (int, float)) else f"{k}: {v}" for k, v in (u.get("resumo") or {}).items())
+            c1.html(f"<b>{ui.esc(ap.TIPOS.get(u['tipo'], u['tipo']))}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>"
+                    f"{ui.esc(u.get('usuario'))} enviou {ui.esc(u.get('nome_arquivo') or '')}"
+                    f"{' em ' + ui.esc(str(u.get('criado_em'))[:16].replace('T', ' ')) if u.get('criado_em') else ''}"
+                    f"{': ' + ui.esc(res) if res else ''}</span>")
+            editados = None
+            if u.get("tipo") == "margens":                      # o administrador pode editar as margens antes de aprovar
+                import json as _json
+                import pandas as _pd
+                try:
+                    ped = _json.loads(ap.conteudo(u))
+                    st.caption(f"Escopo: {ped.get('escopo')} · origem: {ped.get('origem')}" + (f" · observação: {ped.get('obs')}" if ped.get("obs") else "")
+                               + ". Edite as margens antes de aprovar, se precisar; o solicitante recebe o aviso com as modificações.")
+                    tab = _pd.DataFrame([{"Produto": i["produto"], "Objetiva atual": i.get("obj_atual"), "Mínima atual": i.get("min_atual"),
+                                          "Máxima atual": i.get("max_atual"), "Nova objetiva": i["obj"], "Nova mínima": i["min"], "Nova máxima": i["max"]}
+                                         for i in ped["itens"]])
+                    ed = st.data_editor(tab, key=f"up_ed_{u['id']}", hide_index=True, width="stretch",
+                                        disabled=["Produto", "Objetiva atual", "Mínima atual", "Máxima atual"],
+                                        column_config={c: st.column_config.NumberColumn(c, format="%.1f%%") for c in tab.columns if c != "Produto"})
+                    editados = [{"produto": r["Produto"], "codigo": (ped["itens"][k].get("codigo") if k < len(ped["itens"]) else None),
+                                 "obj": float(r["Nova objetiva"]), "min": float(r["Nova mínima"]), "max": float(r["Nova máxima"])}
+                                for k, (_, r) in enumerate(ed.iterrows())]
+                except Exception as exc:
+                    st.error(f"Não foi possível abrir o pedido: {exc}", icon=":material/error:")
+            if c2.button("Aprovar", type="primary", key=f"up_ok_{u['id']}", width="stretch"):
+                try:
+                    barra = st.progress(0.0, text="Gravando no Supabase")
+                    msg = ap.aprovar(u, st.session_state.get("usuario_login", ""), progresso=lambda x: barra.progress(x, text="Gravando no Supabase"),
+                                     itens_editados=editados)
+                    st.toast(f"Aprovado e gravado: {msg}.", icon=":material/check_circle:")
                     st.rerun()
+                except Exception as exc:
+                    st.error(f"Não foi possível gravar: {exc}", icon=":material/error:")
+            if c3.button("Recusar", key=f"up_no_{u['id']}", width="stretch"):
+                ap.recusar(u, st.session_state.get("usuario_login", ""))
+                st.rerun()
 
-    with abas[0]:
-        if not pendentes:
-            ui.vazio("Nenhuma solicitação pendente", "Novos pedidos de acesso aparecem aqui.")
-        for u in pendentes:
-            with st.container(border=True, key=f"psc_pend_{u['usuario']}"):
-                c1, c2, c3, c4 = st.columns([1.6, 1.8, 0.8, 0.8], vertical_alignment="center")
-                c1.html(f"<b>{ui.esc(u.get('nome') or '')}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>"
-                        f"{ui.esc(u['usuario'])}, matrícula {ui.esc(u.get('matricula') or '-')}, {ui.esc(u.get('cargo') or 'sem cargo')}</span>")
-                perms = c2.multiselect("Liberar", auth.TODAS_PERMISSOES, default=["Preço Bot"], key=f"apr_perm_{u['usuario']}", format_func=auth.nome_exibido,
-                                       label_visibility="collapsed")
-                if c3.button("Aprovar", type="primary", key=f"apr_{u['usuario']}", width="stretch"):
-                    db.atualizar_usuario(u["usuario"], {"status": "Aprovado", "permissoes": perms})
-                    st.rerun()
-                if c4.button("Recusar", key=f"rej_{u['usuario']}", width="stretch"):
-                    db.atualizar_usuario(u["usuario"], {"status": "Rejeitado"})
-                    st.rerun()
 
-    with abas[1]:
-        aviso = st.session_state.pop("_senha_temp", None)
-        if aviso:
-            st.success(f"Senha temporária de {aviso[0]}: `{aviso[1]}`. Envie à pessoa e peça para trocar em Meu perfil. "
-                       "Ela não será mostrada de novo.", icon=":material/key:")
-        busca = st.text_input("Buscar usuário", placeholder="Nome ou login", key="adm_busca", icon=":material/search:")
-        termo = busca.strip().lower()
-        for u in ativos:
-            if termo and termo not in f"{u.get('nome', '')} {u['usuario']}".lower():
-                continue
-            _linha_usuario(u)
+def _sec_solicitacoes(pendentes) -> None:
+    if not pendentes:
+        ui.vazio("Nenhuma solicitação pendente", "Novos pedidos de acesso aparecem aqui.")
+    for u in pendentes:
+        with st.container(border=True, key=f"psc_pend_{u['usuario']}"):
+            c1, c2, c3, c4 = st.columns([1.6, 1.8, 0.8, 0.8], vertical_alignment="center")
+            c1.html(f"<b>{ui.esc(u.get('nome') or '')}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>"
+                    f"{ui.esc(u['usuario'])}, matrícula {ui.esc(u.get('matricula') or '-')}, {ui.esc(u.get('cargo') or 'sem cargo')}</span>")
+            perms = c2.multiselect("Liberar", auth.TODAS_PERMISSOES, default=["Preço Bot"], key=f"apr_perm_{u['usuario']}", format_func=auth.nome_exibido,
+                                   label_visibility="collapsed")
+            if c3.button("Aprovar", type="primary", key=f"apr_{u['usuario']}", width="stretch"):
+                db.atualizar_usuario(u["usuario"], {"status": "Aprovado", "permissoes": perms})
+                st.rerun()
+            if c4.button("Recusar", key=f"rej_{u['usuario']}", width="stretch"):
+                db.atualizar_usuario(u["usuario"], {"status": "Rejeitado"})
+                st.rerun()
 
-    with abas[2]:
-        if not pedidos_cluster:
-            ui.vazio("Nenhum pedido de cluster", "Quando alguém pedir o mapeamento de um cluster no Pricing Promo, o pedido aparece aqui.")
-        for p in pedidos_cluster:
-            with st.container(border=True, key=f"psc_cl_{p.get('id')}"):
-                c1, c2, c3 = st.columns([3, 0.8, 0.8], vertical_alignment="center")
-                c1.html(f"<b>{ui.esc(str(p.get('cluster')))}</b> para a filial <b>{ui.esc(str(p.get('id_filial')))}</b><br>"
-                        f"<span style='color:var(--ps-muted);font-size:.86rem'>Pedido de {ui.esc(str(p.get('solicitante') or '-'))}</span>")
-                if c2.button("Mapear", type="primary", key=f"cl_ok_{p.get('id')}", width="stretch"):
-                    try:
-                        db.aprovar_cluster(p)
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"Não foi possível gravar em filial-cluster: {exc}")
-                if c3.button("Recusar", key=f"cl_no_{p.get('id')}", width="stretch"):
-                    db.recusar_cluster(p)
-                    st.rerun()
 
-    with abas[3]:
-        if not bloqueados:
-            ui.vazio("Ninguém bloqueado", "Acessos recusados ou bloqueados aparecem aqui e podem ser reativados.")
-        for u in bloqueados:
-            with st.container(border=True, key=f"psc_bloq_{u['usuario']}"):
-                c1, c2 = st.columns([4, 1], vertical_alignment="center")
-                c1.html(f"<b>{ui.esc(u.get('nome') or u['usuario'])}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>{ui.esc(u['usuario'])}</span>")
-                if c2.button("Reativar", key=f"reat_{u['usuario']}", width="stretch"):
-                    db.atualizar_usuario(u["usuario"], {"status": "Aprovado"})
+def _sec_usuarios(ativos) -> None:
+    aviso = st.session_state.pop("_senha_temp", None)
+    if aviso:
+        st.success(f"Senha temporária de {aviso[0]}: `{aviso[1]}`. Envie à pessoa e peça para trocar em Meu perfil. "
+                   "Ela não será mostrada de novo.", icon=":material/key:")
+    busca = st.text_input("Buscar usuário", placeholder="Nome ou login", key="adm_busca", icon=":material/search:")
+    termo = busca.strip().lower()
+    for u in ativos:
+        if termo and termo not in f"{u.get('nome', '')} {u['usuario']}".lower():
+            continue
+        _linha_usuario(u)
+
+
+def _sec_clusters(pedidos_cluster) -> None:
+    if not pedidos_cluster:
+        ui.vazio("Nenhum pedido de cluster", "Quando alguém pedir o mapeamento de um cluster no Pricing Promo, o pedido aparece aqui.")
+    for p in pedidos_cluster:
+        with st.container(border=True, key=f"psc_cl_{p.get('id')}"):
+            c1, c2, c3 = st.columns([3, 0.8, 0.8], vertical_alignment="center")
+            c1.html(f"<b>{ui.esc(str(p.get('cluster')))}</b> para a filial <b>{ui.esc(str(p.get('id_filial')))}</b><br>"
+                    f"<span style='color:var(--ps-muted);font-size:.86rem'>Pedido de {ui.esc(str(p.get('solicitante') or '-'))}</span>")
+            if c2.button("Mapear", type="primary", key=f"cl_ok_{p.get('id')}", width="stretch"):
+                try:
+                    db.aprovar_cluster(p)
                     st.rerun()
+                except Exception as exc:
+                    st.error(f"Não foi possível gravar em filial-cluster: {exc}")
+            if c3.button("Recusar", key=f"cl_no_{p.get('id')}", width="stretch"):
+                db.recusar_cluster(p)
+                st.rerun()
+
+
+def _sec_bloqueados(bloqueados) -> None:
+    if not bloqueados:
+        ui.vazio("Ninguém bloqueado", "Acessos recusados ou bloqueados aparecem aqui e podem ser reativados.")
+    for u in bloqueados:
+        with st.container(border=True, key=f"psc_bloq_{u['usuario']}"):
+            c1, c2 = st.columns([4, 1], vertical_alignment="center")
+            c1.html(f"<b>{ui.esc(u.get('nome') or u['usuario'])}</b><br><span style='color:var(--ps-muted);font-size:.86rem'>{ui.esc(u['usuario'])}</span>")
+            if c2.button("Reativar", key=f"reat_{u['usuario']}", width="stretch"):
+                db.atualizar_usuario(u["usuario"], {"status": "Aprovado"})
+                st.rerun()

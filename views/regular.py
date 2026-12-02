@@ -543,22 +543,25 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
     cfg_tab = up.configuracoes()
     atual = cfg_tab[(cfg_tab["estado"] == uf) & (cfg_tab["filial"].astype(str) == (cods[0] if len(cods) == 1 else ""))]
     cfg = dict(atual.iloc[0]["config"]) if len(atual) else {"categorias": [], "low": {}}
-    at = up.atributos(base_uf)
+    at = up.atributos(base_uf, up.ids_da_base(df))
     cats = sorted(at["Categoria"].str.upper().unique())
     ativas = st.multiselect("Categorias com o Universo PP ligado", cats, default=[c for c in cfg.get("categorias", []) if c in cats],
                             key=f"pp_cats_{uf}_{'-'.join(cods)}", placeholder="Escolha as categorias (ex.: as da cesta de alto giro)")
     low, novas_linhas, sem_dado = {}, {}, 0
     for cat in ativas:
-        g0 = at[at["Categoria"].str.upper() == cat].dropna(subset=["id_produto"]).copy()
-        g0["id_produto"] = g0["id_produto"].astype(int)
-        with st.expander(f"{cat} · {len(g0)} produto(s)", expanded=len(ativas) <= 2):
-            st.caption("Preencha a **Linha** de cada produto (ex.: SEMIDESNATADO, TRADICIONAL, EXTRA FORTE). A unidade vem da descrição. "
-                       "Produtos com a mesma linha e unidade formam um grupo; escolha o Low Price de cada grupo logo abaixo.")
+        g0 = _produtos_categoria_pp(at, cat)
+        na_mesa = int(g0["Na mesa"].sum())
+        with st.expander(f"{cat} · {len(g0)} produto(s), {na_mesa} na mesa de {uf}", expanded=len(ativas) <= 2):
+            st.caption("Lista com **todos os produtos da categoria** no cadastro (dim_produto), não só os da cesta. Preencha a **Linha** "
+                       "de cada produto (ex.: SEMIDESNATADO, TRADICIONAL, EXTRA FORTE); a unidade vem do cadastro ou da descrição. "
+                       "Produtos com a mesma linha e unidade formam um grupo; escolha o Low Price de cada grupo logo abaixo. "
+                       "Só os produtos **na mesa** (presentes na base de pesquisa de " + uf + ") recebem preço na PriceMetrics.")
             ed = st.data_editor(
-                g0[["id_produto", "Produto", "unidade", "linha"]].rename(columns={"id_produto": "Código", "unidade": "Unidade", "linha": "Linha"}),
+                g0[["id_produto", "Produto", "Na mesa", "unidade", "linha"]].rename(columns={"id_produto": "Código", "unidade": "Unidade", "linha": "Linha"}),
                 hide_index=True, width="stretch", key=f"pp_lin_{uf}_{cat}", num_rows="fixed",
-                disabled=["Código", "Produto", "Unidade"],
-                column_config={"Linha": st.column_config.TextColumn("Linha", help="Linha do produto dentro da categoria", max_chars=60)})
+                disabled=["Código", "Produto", "Na mesa", "Unidade"],
+                column_config={"Linha": st.column_config.TextColumn("Linha", help="Linha do produto dentro da categoria", max_chars=60),
+                               "Na mesa": st.column_config.CheckboxColumn("Na mesa", help="Produto presente na base da PriceMetrics deste estado")})
             ed["Linha"] = ed["Linha"].fillna("").astype(str).str.strip().str.upper()
             antes = dict(zip(g0["id_produto"], g0["linha"]))
             for cod, lin in zip(ed["Código"], ed["Linha"]):
@@ -573,8 +576,9 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
             st.markdown(f"**Low Price por grupo** · {g.groupby(['linha', 'unidade']).ngroups} grupo(s)")
             for (lin, un), gg in g.groupby(["linha", "unidade"], sort=True):
                 k = up.chave_grupo(cat, lin, un)
+                gg = gg.sort_values(["Na mesa", "Produto"], ascending=[False, True])
                 opcoes = [None] + [int(x) for x in gg["id_produto"]]
-                nomes = dict(zip(gg["id_produto"].astype(int), gg["Produto"]))
+                nomes = {int(c): (str(p) if m else f"{p}  (fora da mesa)") for c, p, m in zip(gg["id_produto"], gg["Produto"], gg["Na mesa"])}
                 pad = (cfg.get("low") or {}).get(k)
                 escolha = st.selectbox(f"{lin} · {un}  ({len(gg)} produto{'s' if len(gg) != 1 else ''})", opcoes,
                                        index=opcoes.index(int(pad)) if pad is not None and int(pad) in opcoes else 0,
@@ -614,6 +618,30 @@ def _dialogo_pp(df: pd.DataFrame) -> None:
             c = r.config or {}
             st.caption(f"{r.estado} {('filial ' + str(r.filial)) if str(r.filial) else '(estado inteiro)'}: "
                        f"{len(c.get('categorias', []))} categoria(s), {len(c.get('low', {}))} Low Price · {r.atualizado_por or ''}")
+
+
+def _produtos_categoria_pp(at: pd.DataFrame, cat: str) -> pd.DataFrame:
+    """Todos os produtos da categoria: os da base (mesa) + o restante do cadastro (dim_produto), sem repetir.
+    A categoria do cadastro é achada pelo id_categoria_comercial dos produtos da base com esse nome."""
+    from core import universo_pp as up
+    base = at[at["Categoria"].str.upper() == cat].dropna(subset=["id_produto"]).copy()
+    base["id_produto"] = base["id_produto"].astype(int)
+    base["Na mesa"] = True
+    ids_cat = tuple(sorted({int(x) for x in pd.to_numeric(base.get("id_categoria_comercial"), errors="coerce").dropna()}))
+    cad = up.catalogo(ids_cat) if ids_cat else pd.DataFrame()
+    if len(cad):
+        cad = cad.assign(id_produto=pd.to_numeric(cad["id_produto"], errors="coerce")).dropna(subset=["id_produto"])
+        cad["id_produto"] = cad["id_produto"].astype(int)
+        cad = cad[~cad["id_produto"].isin(base["id_produto"])]
+        un_cad = cad["unidade_medida"].fillna("").astype(str).str.strip().str.upper()
+        extra = pd.DataFrame({"id_produto": cad["id_produto"],
+                              "Produto": [f"{c} - {str(p or '').strip()}" for c, p in zip(cad["id_produto"], cad["produto"])],
+                              "unidade": np.where(un_cad != "", un_cad, [up.unidade_medida(str(p or "")) for p in cad["produto"]]),
+                              "linha": cad["linha"].fillna("").astype(str).str.strip().str.upper(), "Na mesa": False})
+        base = pd.concat([base[["id_produto", "Produto", "unidade", "linha", "Na mesa"]], extra], ignore_index=True)
+    base["linha"] = base["linha"].fillna("").astype(str)
+    base["unidade"] = base["unidade"].fillna("").astype(str)
+    return base[["id_produto", "Produto", "unidade", "linha", "Na mesa"]].sort_values(["Na mesa", "Produto"], ascending=[False, True]).reset_index(drop=True)
 
 
 def _botao_pp(df: pd.DataFrame) -> None:
@@ -830,7 +858,7 @@ def _dados_mesa(filtros: str, versao: str, _df_all, _meta, _regras, _props, _tra
         crit = cr.por_linha(b, _meta.get("hist"))
     except Exception:
         crit = {}
-    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b), **up.por_linha(b), **crit})
+    dados = pr.payload(b, _meta.get("hist"), _props, extra={**pm.por_linha(b, _params), **tg.por_linha(b), **up.por_linha(b, up.ids_da_base(_df_all), up.nomes_da_base(_df_all)), **crit})
     return dados, len(b), hashlib.md5((dados[:4000] + dados[-4000:] + str(len(dados))).encode()).hexdigest()[:12]
 
 
@@ -904,7 +932,7 @@ def render() -> None:
                        str(len(props)), str(float(props["proporcao"].sum()) if len(props) else 0),
                        str(len(travas)), str(float(travas["margem_min"].sum()) if len(travas) else 0), str(travas["atualizado_em"].max() if len(travas) else ""),
                        st.session_state.get("usuario_login", ""), str(params.drop(columns=["atualizado_em", "atualizado_por"]).to_dict("records")) if len(params) else "",
-                       str(pp_cfg[["estado", "filial", "config"]].to_dict("records")) if len(pp_cfg) else "", str(len(up.dimensao())),
+                       str(pp_cfg[["estado", "filial", "config"]].to_dict("records")) if len(pp_cfg) else "", str(len(up.dimensao(up.ids_da_base(df_all)))),
                        _target_versao()])
     ufs_mesa = permitidos or []
     if ao_vivo.get("ufs_vivos"):                                        # assistindo: só os estados ao vivo
