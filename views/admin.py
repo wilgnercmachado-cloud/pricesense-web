@@ -197,11 +197,12 @@ def _aba_dimensao() -> None:
         try:
             res = dp.importar(df, progresso=lambda f, t: barra.progress(f / t, text=f"Enviando {ui.numero(f)} de {ui.numero(t)}"))
         except Exception as exc:
-            st.error(f"Não foi possível importar: {exc}. Rode o bloco 20 do banco (supabase/bloco_20_dim_produto.sql).", icon=":material/error:")
+            st.error(f"Não foi possível importar: {exc}. Confira se os blocos 20 e 21 do banco foram rodados no SQL Editor do Supabase.", icon=":material/error:")
             return
         barra.empty()
         st.success(f"Dimensão atualizada: {ui.numero(res['atualizados'])} produtos atualizados e {ui.numero(res['inseridos'])} incluídos. "
-                   "Nada foi apagado.", icon=":material/check_circle:")
+                   + (f"{ui.numero(res.get('ignorados', 0))} produtos novos ficaram de fora por falta de campo obrigatório (ex.: marca). "
+                      if res.get('ignorados') else "") + "Nada foi apagado.", icon=":material/check_circle:")
 
 
 def render() -> None:
