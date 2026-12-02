@@ -648,6 +648,39 @@ def _produtos_categoria_pp(at: pd.DataFrame, cat: str) -> pd.DataFrame:
     return base[["id_produto", "Produto", "unidade", "linha", "Na mesa"]].sort_values(["Na mesa", "Produto"], ascending=[False, True]).reset_index(drop=True)
 
 
+_AJUSTES_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><style id="tok"></style><style>
+body{margin:0;font:13px 'Geist',system-ui,sans-serif;color:var(--ink);background:transparent}
+h4{margin:2px 0 4px;font-size:13.5px;font-weight:600} p{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.45}
+section{padding:12px 2px 16px;border-bottom:1px solid var(--line)} section:last-child{border-bottom:0}
+.opt{display:flex;gap:6px;margin-bottom:10px} .opt label{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;font-size:12.5px}
+.opt label.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)} .opt input{display:none}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px} th{text-align:left;color:var(--faint);font-weight:500;padding:5px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line)} td:first-child{white-space:nowrap}
+input[type=number]{width:100%;box-sizing:border-box;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 8px;font:12.5px 'Geist Mono',monospace}
+input[type=number]:focus{outline:2px solid var(--primary);outline-offset:-1px}
+button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface-solid);color:var(--ink);font:500 12.5px 'Geist',sans-serif;cursor:pointer}
+button:hover{border-color:var(--primary);color:var(--primary)} svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.aviso{color:var(--muted);font-size:12px;padding:12px 2px}
+</style></head><body><section id="rnd"></section><section id="piso"></section>
+<script>
+const mesa = () => { try { for (const f of window.parent.document.querySelectorAll('iframe')) { try { if (f.contentWindow && f.contentWindow.__psMesa) return f.contentWindow.__psMesa; } catch (e) {} } } catch (e) {} return null; };
+function montar(){ const m = mesa(); if (!m) { document.getElementById('rnd').innerHTML = '<p class="aviso">Carregando a mesa…</p>'; document.getElementById('piso').innerHTML = ''; setTimeout(montar, 900); return; }
+  document.getElementById('tok').textContent = m.tema(); document.getElementById('rnd').innerHTML = m.rnd(); document.getElementById('piso').innerHTML = m.piso(); }
+document.addEventListener('change', e => { const m = mesa(), t = e.target; if (!m) return;
+  if (t.name === 'rnd') { m.setRnd(t.value); document.getElementById('rnd').innerHTML = m.rnd(); }
+  else if (t.dataset.uf != null) { const v = parseFloat(String(t.value).replace(',', '.')); if (isFinite(v)) m.setPiso(+t.dataset.uf, t.dataset.c, v); } });
+document.addEventListener('click', e => { if (!e.target.closest('#pisoPad')) return; const m = mesa(); if (!m) return; m.pisoPadrao(); document.getElementById('piso').innerHTML = m.piso(); });
+document.addEventListener('mouseenter', montar);
+montar();
+</script></body></html>"""
+
+
+def _ajustes_mesa(n_estados: int) -> None:
+    """Arredondamento e piso de margem por estado (antes eram botões da barra da mesa): a mesa continua sendo a dona dos
+    valores; esta aba só lê e grava neles, na hora. A altura cresce com o número de estados da base do usuário."""
+    components.html(_AJUSTES_HTML, height=min(1400, 470 + 46 * max(1, int(n_estados))), scrolling=True)
+
+
 def _botao_pp(df: pd.DataFrame) -> None:
     with st.container(key="reg_pp_abrir"):
         if st.button("", icon=":material/sell:", help="Universo PP (Primeiro Preço): Low Price por categoria, linha e unidade", key="reg_pp_btn"):
@@ -878,6 +911,11 @@ def render() -> None:
             # se a mesa ainda for a versão antiga, ele continua visível no canto de cima e ninguém fica sem os filtros
             ".st-key-reg_topo{position:fixed !important;top:12px;right:20px;z-index:1000002;width:auto !important;gap:6px}"
             "html.ps-mesa-filtro .st-key-reg_topo{top:0;right:auto;left:-9999px;width:1px !important;height:1px;overflow:hidden;opacity:0;z-index:-1}"
+            # modo foco: a página vai para tela cheia e a mesa cobre a janela; a gaveta e as janelas do site ficam por cima
+            "html.ps-foco-mesa .st-key-mesa_regular, html.ps-foco-mesa iframe[title*='mesa_precificacao']{position:fixed !important;inset:0 !important;"
+            "width:calc(100vw / var(--ps-zoom, .9)) !important;height:calc(100vh / var(--ps-zoom, .9)) !important;max-width:none !important;z-index:999995 !important;margin:0 !important}"
+            "html.ps-foco-mesa .st-key-mesa_regular iframe{width:100% !important;height:100% !important}"
+            "html.ps-foco-mesa .st-key-ps_sino, html.ps-foco-mesa #ps-fs, html.ps-foco-mesa .st-key-ps_tema{display:none !important}"
             ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button,"
             ".st-key-reg_pp_abrir button{height:38px;min-height:38px;"
             "border-radius:19px;padding:0 12px;background:var(--ps-surface);border:1px solid var(--ps-line)}"
@@ -914,7 +952,7 @@ def render() -> None:
                 ui.gaveta_topo("Filtros e ajustes", resumo)
                 modo = _modo_visao()
                 if modo == "pricing":
-                    a_fil, a_reg, a_up, a_pp = st.tabs(["Filtros", "Regra", "Uploads", "Universo PP"])
+                    a_fil, a_reg, a_aju, a_pp, a_up = st.tabs(["Filtros", "Regra", "Ajustes", "Universo PP", "Uploads"])
                 else:
                     a_fil, a_up = st.tabs(["Filtros", "Preço target"])
                 with a_fil:
@@ -922,6 +960,8 @@ def render() -> None:
                 if modo == "pricing":
                     with a_reg:
                         formato = _formacao(df_all)
+                    with a_aju:
+                        _ajustes_mesa(df_all["Estado"].astype(str).nunique())
                     with a_up:
                         _uploads(rel, meta, df_all)
                     with a_pp:
@@ -1000,7 +1040,17 @@ def render() -> None:
         except Exception:
             pass
     lista_sug = [x for x in sg.do_dia() if x.get("status") in ("pendente", "aceita", "rejeitada")]
-    retorno = _MESA(app="price", dados=dados, chave=f"{chave}-{formato}-{modo}-{ao_vivo['chave']}", formato=formato, modo_visao=modo, admin=auth.eh_admin(),
+    # preço target pendente de programação: vai para o pop-up da mesa (só no Pricing, fora do backup e do ao vivo);
+    # vale só o filtro de estados (cesta ou não) e os estados do usuário
+    tg_pend = []
+    if modo == "pricing" and not aberto and not ao_vivo["assistir"]:
+        try:
+            from core import target as tg
+            ufs_f = f.get("Estado") or None
+            tg_pend = tg.pendentes(df_all, ufs_f, regras)
+        except Exception:
+            tg_pend = []
+    retorno = _MESA(app="price", dados=dados, tgt_pend=tg_pend, chave=f"{chave}-{formato}-{modo}-{ao_vivo['chave']}", formato=formato, modo_visao=modo, admin=auth.eh_admin(),
                     transmitir=ao_vivo["transmitir"], assistir=ao_vivo["assistir"],
                     blocks=[{k: b.get(k) for k in ("id", "filial", "produto", "motivo", "observacao", "usuario", "preco_vencedor", "concorrente",
                                                     "data_pesquisa", "criado_em")} for b in lista_blocks], motivos_block=bk.MOTIVOS,
@@ -1010,6 +1060,15 @@ def render() -> None:
                     altura=900, info=info, usuario=usuario, base=base_id, atualizado=_data_base(rel, meta), backups=backups, historico=historico, estado=estado,
                     key="mesa_regular", default=None)
     _rele_ao_vivo(ao_vivo["base"], ao_vivo["transmitir"], ao_vivo["assistir"], usuario)
+    if isinstance(retorno, dict) and retorno.get("ts") != st.session_state.get("_reg_ts") and retorno.get("acao") == "target_programado":
+        st.session_state._reg_ts = retorno.get("ts")
+        from core import target as tg
+        try:
+            n_ = tg.marcar_programados(retorno.get("itens") or [], usuario)
+            st.toast(f"{ui.numero(n_)} preço(s) target saíram da pendência de programação.", icon=":material/check_circle:")
+            st.rerun()
+        except Exception as exc:
+            st.toast(f"Não foi possível tirar da pendência: {exc}. Rode o bloco 22 do banco.", icon=":material/error:")
     _vigia_target(_target_versao())
     if isinstance(retorno, dict) and retorno.get("ts") != st.session_state.get("_reg_ts") and retorno.get("acao") == "sugerir_margem":
         st.session_state._reg_ts = retorno.get("ts")
