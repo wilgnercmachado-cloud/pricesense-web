@@ -162,8 +162,7 @@ def _pesquisa_valida(df: pd.DataFrame, A: dict) -> np.ndarray:
     return faixa & atacado_ok
 
 
-def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, assoc: pd.DataFrame | None = None,
-                     curva: np.ndarray | None = None) -> list[str]:
+def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None) -> list[str]:
     """Recalcula o preço vencedor de cada filial x produto (altera df). Feito em numpy/pandas, com pouca memória.
 
     0. Corte de erro (só aqui; o histórico mostra a pesquisa como veio): margem de mercado entre -40% e +60% (com o custo
@@ -177,9 +176,6 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, ass
     3. Se nesse dia houver coleta de tipo fora de REGULAR, PROMOÇÃO e PONTO EXTRA, o concorrente sai.
     4. O vencedor é o menor preço entre os que sobraram; a moda é a do concorrente vencedor no período.
     A 1067 substitui o HTML na mesma filial + produto + concorrente + data.
-    assoc (02/12/2026, aba Concorrência): pares filial x concorrente ligados pelo admin, com o percentual de indexação por
-    curva (pa, pb, pc, em %; 0 nos associados normais). Concorrente indexado entra na disputa com o preço x (1 + %) da
-    curva do item (curva: 0 = A, 1 = B, 2 = C por linha do df). Sem assoc, valem todos os pares coletados no histórico.
     """
     import datetime as _dt
     cols = ("p", "f", "k", "t", "dia", "v", "a")
@@ -203,14 +199,8 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, ass
         c0 = int(dd[-3]) if len(dd) >= 3 else int(dd[0])
         corte = {int(f): c0 for f in np.unique(A["f"])}
     # concorrentes associados a cada filial: quem a filial já coletou (qualquer produto)
-    if assoc is None:
-        pares = np.unique((A["f"].astype(np.int64) << 20) | A["k"].astype(np.int64))
-        assoc = pd.DataFrame({"f": (pares >> 20).astype(np.int32), "k": (pares & 0xFFFFF).astype(np.int32)})
-    assoc = pd.DataFrame({"f": assoc["f"].astype(np.int32).to_numpy(), "k": assoc["k"].astype(np.int32).to_numpy(),
-                          **{c: (assoc[c].astype(np.float64).to_numpy() if c in assoc else np.zeros(len(assoc))) for c in ("pa", "pb", "pc")}})
-    indexa = bool(np.any(assoc[["pa", "pb", "pc"]].to_numpy() != 0))
-    for f_ in np.unique(assoc["f"]):                                   # filial só com concorrente indexado também tem recorte
-        corte.setdefault(int(f_), int(dd[-3]) if len(dd) >= 3 else (int(dd[0]) if len(dd) else 0))
+    pares = np.unique((A["f"].astype(np.int64) << 20) | A["k"].astype(np.int64))
+    assoc = pd.DataFrame({"f": (pares >> 20).astype(np.int32), "k": (pares & 0xFFFFF).astype(np.int32)})
     # só o que pode cair no recorte de alguma filial (memória: o histórico inteiro não precisa entrar na conta)
     if corte:
         jan = A["dia"] >= min(corte.values())
@@ -229,16 +219,8 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, ass
     # cada coleta vale para as filiais associadas ao concorrente que têm o produto na base
     w = w.merge(assoc, on="k")
     linhas = pd.DataFrame({"p": df["_p"].astype(np.int32).to_numpy(), "f": df["_f"].astype(np.int32).to_numpy(),
-                           "cu": df["cu"].to_numpy(dtype=np.float64),
-                           "cv": (np.asarray(curva, dtype=np.int8) if curva is not None else np.zeros(len(df), np.int8))}).drop_duplicates(["p", "f"])
+                           "cu": df["cu"].to_numpy(dtype=np.float64)}).drop_duplicates(["p", "f"])
     w = w.merge(linhas, on=["p", "f"])
-    # indexação: preço do concorrente x (1 + % da curva do item), em centavos
-    pct = np.choose(np.clip(w["cv"].to_numpy(dtype=np.int64), 0, 2), [w["pa"].to_numpy(), w["pb"].to_numpy(), w["pc"].to_numpy()]) if len(w) else np.zeros(0)
-    fat = 1 + pct / 100
-    if indexa and len(w):
-        w["v"] = np.round(w["v"].to_numpy(dtype=np.float64) * fat).astype(np.int64)
-        w["a"] = np.round(w["a"].to_numpy(dtype=np.float64) * fat).astype(np.int64)
-    w["fat"] = fat
     lim = w["f"].map(corte).to_numpy(dtype=float)
     w = w[np.isfinite(lim) & (w["dia"].to_numpy() >= np.nan_to_num(lim, nan=np.inf))]
     # corte de margem com o custo da linha filial x produto
@@ -262,7 +244,6 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, ass
     df["mk"] = v
     df["amk"] = at
     df["_kv"] = np.where(tem, np.nan_to_num(w["k"].to_numpy(dtype=float), nan=-1), -1).astype(np.int32)   # concorrente vencedor (para a moda)
-    df["_kfat"] = np.where(tem, np.nan_to_num(w["fat"].to_numpy(dtype=float), nan=1.0), 1.0).astype(np.float32)   # indexação do vencedor
     ks, ds_, ts = w["k"].to_numpy(), w["dia"].to_numpy(), w["t"].to_numpy()
     rotulos = {}
     rot = lambda o: rotulos.setdefault(int(o), _dt.date.fromordinal(int(o)).strftime("%d/%m"))
@@ -274,7 +255,7 @@ def aplicar_vencedor(df: pd.DataFrame, col: dict, extra: dict | None = None, ass
     return [rot(min(corte.values())), rot(int(dd.max()))] if corte else []
 
 
-def aplicar_moda(df: pd.DataFrame, h: dict | None, assoc: pd.DataFrame | None = None, curva: np.ndarray | None = None) -> None:
+def aplicar_moda(df: pd.DataFrame, h: dict | None) -> None:
     """Moda de varejo e atacado de cada filial x produto (altera df), pelo histórico de cada concorrente (HTML + 1067).
 
     1. Só coletas REGULAR, PROMOÇÃO e PONTO EXTRA.
@@ -283,7 +264,6 @@ def aplicar_moda(df: pd.DataFrame, h: dict | None, assoc: pd.DataFrame | None = 
        empate: o menor; sem atacado coletado, o próprio varejo.
     4. Para a filial: a moda do concorrente vencedor; se ele não tiver moda consistente, a moda com mais dias entre os
        concorrentes associados à filial (empate: menor preço). Sem nenhuma moda consistente, o item fica sem moda.
-    5. Concorrente indexado (aba Concorrência): a moda dele entra com o mesmo percentual da curva do item.
     """
     if "mo" not in df or not h or not {"dP", "dK", "dT", "dV", "dA", "fil_conc_f", "fil_conc_k"}.issubset(h):
         return
@@ -303,23 +283,12 @@ def aplicar_moda(df: pd.DataFrame, h: dict | None, assoc: pd.DataFrame | None = 
                          "kv": df["_kv"].to_numpy() if "_kv" in df else -1}).reset_index(drop=True)
     base["i"] = np.arange(len(base))
     # 1º a moda do vencedor
-    base["fat"] = df["_kfat"].to_numpy(dtype=np.float64) if "_kfat" in df else 1.0
-    base["cv"] = np.asarray(curva, dtype=np.int64) if curva is not None else 0
-    v1 = base.merge(mk, left_on=["p", "kv"], right_on=["p", "k"], how="inner")[["i", "k", "v", "a", "n", "fat"]].assign(fonte=1)
+    v1 = base.merge(mk, left_on=["p", "kv"], right_on=["p", "k"], how="inner")[["i", "k", "v", "a", "n"]].assign(fonte=1)
     # 2º a moda com mais dias entre os concorrentes associados à filial
-    if assoc is None:
-        assoc = pd.DataFrame({"f": np.asarray(h["fil_conc_f"]).astype(np.int32), "k": np.asarray(h["fil_conc_k"]).astype(np.int32)})
-    assoc = pd.DataFrame({"f": assoc["f"].astype(np.int32).to_numpy(), "k": assoc["k"].astype(np.int32).to_numpy(),
-                          **{c: (assoc[c].astype(np.float64).to_numpy() if c in assoc else np.zeros(len(assoc))) for c in ("pa", "pb", "pc")}}
-                         ).drop_duplicates(["f", "k"])
-    falta = base[~base["i"].isin(v1["i"])].drop(columns="fat")
+    assoc = pd.DataFrame({"f": np.asarray(h["fil_conc_f"]).astype(np.int32), "k": np.asarray(h["fil_conc_k"]).astype(np.int32)}).drop_duplicates()
+    falta = base[~base["i"].isin(v1["i"])]
     v2 = falta.merge(assoc, on="f").merge(mk, on=["p", "k"])
-    if len(v2):
-        v2["fat"] = 1 + np.choose(np.clip(v2["cv"].to_numpy(dtype=np.int64), 0, 2), [v2["pa"].to_numpy(), v2["pb"].to_numpy(), v2["pc"].to_numpy()]) / 100
-    else:
-        v2["fat"] = 1.0
-    v2["vi"] = v2["v"].to_numpy(dtype=np.float64) * v2["fat"].to_numpy(dtype=np.float64)       # empate: menor preço já indexado
-    v2 = v2.sort_values(["i", "n", "vi"], ascending=[True, False, True]).drop_duplicates("i")[["i", "k", "v", "a", "n", "fat"]].assign(fonte=2)
+    v2 = v2.sort_values(["i", "n", "v"], ascending=[True, False, True]).drop_duplicates("i")[["i", "k", "v", "a", "n"]].assign(fonte=2)
     esc = pd.concat([v1, v2], ignore_index=True).set_index("i").reindex(np.arange(len(base)))
     tem = esc["v"].notna().to_numpy()
     nomes = list(h.get("K", []))
@@ -327,9 +296,8 @@ def aplicar_moda(df: pd.DataFrame, h: dict | None, assoc: pd.DataFrame | None = 
     if "mo (relatório)" not in df:
         df["mo (relatório)"], df["ma (relatório)"] = df["mo"], df["ma"]
     df["moda_venc"] = np.where(tem, esc["fonte"].fillna(0).to_numpy(), 0).astype(np.int8)    # 1 vencedor, 2 maior moda da filial, 0 sem moda
-    fat_m = np.nan_to_num(esc["fat"].to_numpy(dtype=float), nan=1.0)            # indexação (1 = concorrente associado normal)
-    df["mo"] = np.where(tem, np.round(esc["v"].to_numpy(dtype=float) * fat_m) / 100, 0.0)
-    df["ma"] = np.where(tem, np.round(esc["a"].to_numpy(dtype=float) * fat_m) / 100, 0.0)
+    df["mo"] = np.where(tem, esc["v"].to_numpy(dtype=float) / 100, 0.0)
+    df["ma"] = np.where(tem, esc["a"].to_numpy(dtype=float) / 100, 0.0)
     df["moda_dias"] = np.where(tem, esc["n"].fillna(0).to_numpy(), 0).astype(np.int16)
     df["moda_conc"] = pd.Categorical([nomes[k] if o and 0 <= k < len(nomes) else "" for o, k in zip(tem, ek)])
 
