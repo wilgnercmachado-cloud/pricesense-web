@@ -68,22 +68,56 @@ def codigo(produto) -> int | None:
 
 
 # ---------------------------------------------------------------- linha e unidade na dim_produto
-@st.cache_data(ttl=12 * 3600, show_spinner=False)
-def dimensao() -> pd.DataFrame:
-    """id_produto, linha e unidade_medida da dim_produto (só quem tem alguma das duas preenchida)."""
-    linhas, ini = [], 0
+LOTE_IDS = 400                                  # códigos por consulta (URL curta)
+
+
+def nomes_da_base(df: pd.DataFrame) -> dict:
+    """{código: 'código - descrição'} de todos os produtos da base (para nomear um Low Price fora dos filtros)."""
+    prods = df["Produto"].cat.categories if hasattr(df["Produto"], "cat") else df["Produto"].astype(str).unique()
+    return {c: str(x) for x in prods for c in [codigo(x)] if c is not None}
+
+
+def ids_da_base(df: pd.DataFrame) -> tuple:
+    """Códigos de produto da base (ordenados): a dimensão é lida só para eles, nunca a tabela inteira."""
+    return tuple(sorted({c for c in (codigo(x) for x in df["Produto"].astype(str).unique()) if c is not None}))
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner=False, max_entries=4)
+def dimensao(ids: tuple = ()) -> pd.DataFrame:
+    """id_produto, linha, unidade_medida e categoria (id) da dim_produto, só dos produtos pedidos.
+
+    Antes a leitura trazia todo produto com linha ou unidade preenchida; com a dimensão completa importada (~434 mil
+    produtos com linha) isso viraria centenas de consultas e dezenas de MB de tráfego do Supabase a cada leitura."""
+    colunas = ["id_produto", "linha", "unidade_medida", "id_categoria_comercial"]
+    linhas = []
     try:
-        while True:
-            lote = (db.sb().table("dim_produto").select(f"id_produto, {COLUNA_LINHA}, {COLUNA_UNIDADE}")
-                    .or_(f"{COLUNA_LINHA}.not.is.null,{COLUNA_UNIDADE}.not.is.null").order("id_produto")
-                    .range(ini, ini + 999).execute().data or [])
-            linhas += lote
-            if len(lote) < 1000:
-                break
-            ini += 1000
+        for i in range(0, len(ids), LOTE_IDS):
+            linhas += (db.sb().table("dim_produto").select(f"id_produto, {COLUNA_LINHA}, {COLUNA_UNIDADE}, id_categoria_comercial")
+                       .in_("id_produto", list(ids[i:i + LOTE_IDS])).execute().data or [])
     except Exception:
-        return pd.DataFrame(columns=["id_produto", "linha", "unidade_medida"])
-    return pd.DataFrame(linhas, columns=["id_produto", COLUNA_LINHA, COLUNA_UNIDADE]).rename(
+        return pd.DataFrame(columns=colunas)
+    return pd.DataFrame(linhas, columns=["id_produto", COLUNA_LINHA, COLUNA_UNIDADE, "id_categoria_comercial"]).rename(
+        columns={COLUNA_LINHA: "linha", COLUNA_UNIDADE: "unidade_medida"})
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner=False, max_entries=16)
+def catalogo(id_categorias: tuple) -> pd.DataFrame:
+    """Todos os produtos da dim_produto nas categorias pedidas (para escolher o Low Price, mesmo fora da cesta)."""
+    colunas = ["id_produto", "produto", "linha", "unidade_medida", "id_categoria_comercial"]
+    linhas = []
+    try:
+        for c in id_categorias:
+            ini = 0
+            while True:
+                lote = (db.sb().table("dim_produto").select(f"id_produto, produto, {COLUNA_LINHA}, {COLUNA_UNIDADE}, id_categoria_comercial")
+                        .eq("id_categoria_comercial", int(c)).order("id_produto").range(ini, ini + 999).execute().data or [])
+                linhas += lote
+                if len(lote) < 1000 or ini > 20000:
+                    break
+                ini += 1000
+    except Exception:
+        return pd.DataFrame(columns=colunas)
+    return pd.DataFrame(linhas, columns=["id_produto", "produto", COLUNA_LINHA, COLUNA_UNIDADE, "id_categoria_comercial"]).rename(
         columns={COLUNA_LINHA: "linha", COLUNA_UNIDADE: "unidade_medida"})
 
 
@@ -105,7 +139,7 @@ def sincronizar_unidades(versao: str, _df: pd.DataFrame) -> int:
     prods = _df[["Produto"]].astype(str).drop_duplicates()
     prods = prods.assign(id_produto=[codigo(p) for p in prods["Produto"]], un=[unidade_medida(p) for p in prods["Produto"]])
     prods = prods[prods["id_produto"].notna() & (prods["un"] != "")]
-    tem = set(dimensao().dropna(subset=["unidade_medida"])["id_produto"].astype("int64"))
+    tem = set(dimensao(ids_da_base(_df)).dropna(subset=["unidade_medida"])["id_produto"].astype("int64"))
     novos = [{"id_produto": int(i), "unidade_medida": u} for i, u in zip(prods["id_produto"], prods["un"]) if int(i) not in tem]
     total = 0
     try:
@@ -158,35 +192,38 @@ def aplicar_pedido(conteudo: bytes, admin: str) -> str:
 
 
 # ---------------------------------------------------------------- grupos e papel de cada linha da mesa
-def atributos(df: pd.DataFrame) -> pd.DataFrame:
-    """Um registro por produto da base: código, categoria, linha (dim_produto), unidade (dim_produto ou descrição)."""
+def atributos(df: pd.DataFrame, ids: tuple | None = None) -> pd.DataFrame:
+    """Um registro por produto da base: código, categoria, linha (dim_produto), unidade (dim_produto ou descrição).
+    ids: códigos da base inteira (a leitura da dimensão fica em cache uma vez só, para qualquer filtro)."""
     p = df[["Produto", "Categoria"]].astype(str).drop_duplicates("Produto")
     p = p.assign(id_produto=[codigo(x) for x in p["Produto"]], un_lida=[unidade_medida(x) for x in p["Produto"]])
-    dim = dimensao()
+    dim = dimensao(ids if ids is not None else ids_da_base(df))
     if len(dim):
         dim = dim.assign(id_produto=pd.to_numeric(dim["id_produto"], errors="coerce"))
         p = p.merge(dim, on="id_produto", how="left")
     else:
-        p = p.assign(linha=None, unidade_medida=None)
+        p = p.assign(linha=None, unidade_medida=None, id_categoria_comercial=None)
     p["linha"] = p["linha"].fillna("").astype(str).str.strip().str.upper()
     p["unidade"] = np.where(p["unidade_medida"].fillna("").astype(str).str.strip() != "",
                             p["unidade_medida"].fillna("").astype(str).str.strip().str.upper(), p["un_lida"])
-    return p[["Produto", "id_produto", "Categoria", "linha", "unidade"]]
+    return p[["Produto", "id_produto", "Categoria", "linha", "unidade", "id_categoria_comercial"]]
 
 
 def chave_grupo(categoria: str, linha: str, unidade: str) -> str:
     return f"{str(categoria).strip().upper()}|{str(linha).strip().upper()}|{str(unidade).strip().upper()}"
 
 
-def por_linha(b: pd.DataFrame) -> dict:
+def por_linha(b: pd.DataFrame, ids: tuple | None = None, nomes_base: dict | None = None) -> dict:
     """ppg = grupo PP da linha (-1 fora) e ppr = papel (1 Low Price, 2 demais do grupo, 0 fora), pela configuração
-    da filial ou, sem ela, do estado."""
+    da filial ou, sem ela, do estado. ppn = nome de cada grupo, ppl = Low Price de cada grupo e ppe = escopo da
+    configuração (para a explicação da regra na mesa)."""
     n = len(b)
     vazio = {"ppg": [-1] * n, "ppr": [0] * n}
     cfg = configuracoes()
     if not n or cfg.empty:
         return vazio
-    at = atributos(b).set_index("Produto")
+    at = atributos(b, ids).set_index("Produto")
+    nome_cod = {c: str(p) for p, c in zip(at.index, at["id_produto"]) if c is not None and not pd.isna(c)}
     prod = b["Produto"].astype(str)
     cat = prod.map(at["Categoria"]).fillna("").str.upper().to_numpy()
     lin = prod.map(at["linha"]).fillna("").to_numpy()
@@ -197,15 +234,24 @@ def por_linha(b: pd.DataFrame) -> dict:
     por_estado = {r.estado: r.config for r in cfg.itertuples() if str(r.filial) == ""}
     por_filial = {(r.estado, str(r.filial)): r.config for r in cfg.itertuples() if str(r.filial) != ""}
     grupos, ppg, ppr = {}, np.full(n, -1), np.zeros(n, dtype=int)
+    nomes, lows, escopos = {}, {}, {}
     for i in range(n):
-        c = por_filial.get((est[i], fil[i])) or por_estado.get(est[i])
+        c_fil = por_filial.get((est[i], fil[i]))
+        c = c_fil or por_estado.get(est[i])
         if not c or not lin[i] or not un[i]:
             continue
         if cat[i] not in {str(x).strip().upper() for x in c.get("categorias", [])}:
             continue
         k = chave_grupo(cat[i], lin[i], un[i])
-        g = grupos.setdefault(k, len(grupos))
-        ppg[i] = g
+        escopo = f"da filial {fil[i]}" if c_fil else f"do estado {est[i]}"
         low = (c.get("low") or {}).get(k)
+        g = grupos.setdefault((k, escopo, low), len(grupos))
+        ppg[i] = g
+        nomes[g] = f"{cat[i]} · {lin[i]} · {un[i]}"
+        lows[g] = ("" if low is None else nome_cod.get(int(low))
+                   or (f"{(nomes_base or {})[int(low)]} (fora dos filtros da mesa)" if int(low) in (nomes_base or {}) else f"produto {int(low)} (sem pesquisa nesta base)"))
+        escopos[g] = escopo
         ppr[i] = 1 if low is not None and cod[i] == int(low) else 2
-    return {"ppg": [int(x) for x in ppg], "ppr": [int(x) for x in ppr]}
+    q = len(grupos)
+    return {"ppg": [int(x) for x in ppg], "ppr": [int(x) for x in ppr],
+            "ppn": [nomes.get(g, "") for g in range(q)], "ppl": [lows.get(g, "") for g in range(q)], "ppe": [escopos.get(g, "") for g in range(q)]}
