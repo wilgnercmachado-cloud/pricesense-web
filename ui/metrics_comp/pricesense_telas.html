@@ -359,6 +359,81 @@ body.foco .kpis,body.foco .linha2{display:grid}
 .row.live-ace{box-shadow:inset 3px 0 0 var(--up)}.row.live-ace .edc input{background:color-mix(in srgb,var(--up) 12%,var(--field));border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
 #chOpt em{font-style:normal;font-family:'Geist Mono',monospace;font-size:11px;opacity:.7;margin-left:2px}
 #root{display:block} #app{height:100%}
+/* ---- PriceMetrics v5 (02/12/2026): topo com as ações, placar único, filtros em grupos ---- */
+#app{gap:10px;padding:2px 2px 2px 2px}
+body.fs #app{padding:10px}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;position:relative;z-index:30}
+.marca{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;min-width:0;flex:0 1 auto}
+.marca h1{flex-basis:100%;font-size:18px;font-weight:650;letter-spacing:-.025em}
+.marca small{font-size:12px;color:var(--muted);white-space:nowrap}
+.at-pill{margin-left:0;height:20px;font-size:11px;background:transparent}
+/* ações: grupos discretos de ícones + três botões com nome */
+.dock{position:static;transform:none;display:flex;flex-direction:row;align-items:center;gap:10px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;flex:none}
+.dgrp{display:flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.dgrp .ib{width:32px;height:32px;border-radius:9px;border-color:transparent;background:transparent;color:var(--muted)}
+.dgrp .ib svg{width:16px;height:16px}
+.dgrp .ib:hover{transform:none;box-shadow:none;background:var(--primary-soft);color:var(--primary);border-color:transparent}
+.dgrp .ib.on{background:var(--primary-soft);color:var(--primary)}
+.dpri{display:flex;align-items:center;gap:6px}
+.ib.lab{width:auto;height:38px;padding:0 14px 0 12px;display:inline-flex;gap:7px;font:600 12.5px 'Geist',sans-serif;border-radius:11px;white-space:nowrap}
+.ib.lab svg{width:16px;height:16px}
+.ib.lab:hover{transform:translateY(-1px)}
+.ib.gr.lab{background:var(--surface);color:var(--up);border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
+.ib.gr.lab:hover{background:var(--up-soft);color:var(--up);border-color:var(--up);box-shadow:none}
+.dgrp .badge{top:-3px;right:-3px}
+@media (max-width:1480px){.ib.lab .lb{display:none}.ib.lab{width:38px;padding:0;justify-content:center}}
+@media (max-width:1080px){.topo{flex-wrap:wrap}.dock{flex-wrap:wrap;gap:6px}}
+.pop{position:fixed!important;left:auto!important}
+/* placar: um painel só, divisões finas, o saldo fecha a linha */
+.placar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.3fr);border-radius:16px;background:var(--surface-solid);border:1px solid var(--line);overflow:hidden;flex:none}
+.pc{position:relative;padding:11px 16px 10px;min-width:0;display:flex;flex-direction:column;gap:1px;cursor:help}
+.pc+.pc::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;background:var(--line)}
+.pc span{font-size:11.5px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.pc b span{font:inherit;color:inherit;letter-spacing:inherit}
+.pc b{font:600 21px 'Geist',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;line-height:1.25}
+.pc i{font-style:normal;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc i.pos{color:var(--up)}.pc i.neg{color:var(--down)}
+.pc.saldo{background:var(--raised)}
+.pc.saldo::before{display:none}
+.pc.saldo b{font-size:24px}
+.pc.saldo.sp{background:color-mix(in srgb,var(--up) 11%,var(--surface-solid))}
+.pc.saldo.sp b{color:var(--up)}
+.pc.saldo.sn{background:color-mix(in srgb,var(--down) 10%,var(--surface-solid))}
+.pc.saldo.sn b{color:var(--down)}
+@media (max-width:1250px){.placar{grid-template-columns:repeat(4,minmax(0,1fr))}.pc:nth-child(4n+1)::before{display:none}.pc:nth-child(n+5){border-top:1px solid var(--line)}}
+body.foco .placar{display:none}
+/* gráfico e cartão do item */
+.linha2{grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:10px}
+.histc,.resumo{height:262px;border-radius:16px;background:var(--surface-solid);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.histc{padding:10px 14px 4px}
+#hist svg{height:212px}
+.htit{font-size:13px}
+.resumo{padding:12px 16px 10px}
+.rnome{font-size:14px;font-weight:650;letter-spacing:-.01em}
+.rsub{font-size:11.5px;margin-top:3px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.resumo .lad{height:auto;aspect-ratio:300/74;max-height:84px;margin:2px 0}
+.mgrid{gap:6px 14px}
+.ms span{font-size:11px;color:var(--muted)}
+.ms b{font:600 13.5px 'Geist',sans-serif;font-variant-numeric:tabular-nums}
+.ralts{padding-top:8px;border-top:1px solid var(--line);margin-top:auto}
+/* grade: barra de filtros em grupos, uma linha */
+.gridbox{border-radius:16px;background:var(--surface-solid);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tools{flex-wrap:nowrap;gap:14px;padding:10px 14px;overflow-x:auto;scrollbar-width:thin}
+.tools input[type=search]{width:240px;flex:none;height:32px}
+.fgrp{display:flex;align-items:center;gap:7px;flex:none}
+.fcap{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.fseg{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px;background:var(--field)}
+.fseg .chip{height:27px;border:0;border-radius:8px;background:transparent;padding:0 9px;font-size:12px;color:var(--ink);white-space:nowrap}
+.fseg .chip svg{width:13px;height:13px;color:var(--muted)}
+.fseg .chip:hover{background:var(--raised);color:var(--primary)}
+.fseg .chip.on{background:var(--primary-soft);color:var(--primary)}
+.fseg .chip.on svg{color:var(--primary)}
+.chip em{font-style:normal;font-variant-numeric:tabular-nums;font-size:11px;color:var(--faint);margin-left:1px}
+.chip.on em{color:inherit;opacity:.8}
+.chip.solo{height:31px;border-radius:10px;flex:none}
+.tools .cnt{flex:none;white-space:nowrap}
+@media (max-width:1560px){.fcap{display:none}.tools{gap:10px}.tools input[type=search]{width:210px}}
 </style>
 <style>
 .crit{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;height:18px;border-radius:6px;vertical-align:1px;
@@ -1658,7 +1733,7 @@ body.foco .kpis,body.foco .linha2{display:grid}
 </head><body><div id="root"></div>
 <script>
 const APP_PRICE = (() => {
-const MARCACAO = "<div id=\"app\">\n  <div class=\"topo\">\n    <div class=\"marca\"><h1 id=\"titulo\"></h1><small id=\"escopo\"></small></div>\n    <div class=\"kstrip\" id=\"kpis\"></div>\n  </div>\n  <div class=\"linha2\">\n    <div class=\"glass histc\">\n      <div class=\"hhead\"><span class=\"htit\">Concorr\u00eancia <small id=\"histSub\"></small></span><div class=\"hchips\" id=\"hChips\"></div>\n        <span class=\"hseg\" id=\"hSeg\"><button data-hm=\"v\" class=\"on\">Varejo</button><button data-hm=\"a\">Atacado</button></span></div>\n      <div id=\"hist\"></div>\n    </div>\n    <div class=\"glass resumo\" id=\"resumo\"></div>\n  </div>\n  <div class=\"gridbox glass\">\n    <div class=\"tools\">\n      <input type=\"search\" id=\"q\" placeholder=\"Buscar produto, filial ou concorrente\">\n      <button class=\"chip\" data-rg=\"4\" data-ic=\"obj\" data-tip=\"Itens sem pesquisa que foram para a margem objetiva\">Aplicado objetiva</button>\n      <button class=\"chip\" data-rg=\"3\" data-ic=\"piso\" data-tip=\"Itens que pararam na margem m\u00ednima\">Aplicado m\u00ednima</button>\n      <button class=\"chip\" data-rg=\"2\" data-ic=\"teto\" data-tip=\"Itens que pararam na margem m\u00e1xima\">Aplicado m\u00e1xima</button>\n      <span class=\"csep\"></span>\n      <button class=\"chip\" data-fx=\"neg\" data-ic=\"tdDn\" data-tip=\"Novo varejo abaixo do custo\">Negativos</button>\n      <button class=\"chip\" data-fx=\"pos\" data-ic=\"tdUp\" data-tip=\"Novo varejo acima do custo\">Positivos</button>\n      <button class=\"chip\" data-fx=\"ipf\" data-ic=\"alerta\" data-tip=\"IP novo acima de 100,9%: mais caro que o mercado\">IP fora</button>\n      <button class=\"chip\" id=\"chCasc\" data-ic=\"layers\" data-tip=\"Ver por produto, com as filiais dentro (cascata)\">Por produto</button>\n      <button class=\"chip\" id=\"chSug\" data-fx=\"sug\" data-ic=\"send\" data-tip=\"Itens com sugest\u00e3o do comprador pendente hoje\">Sugest\u00e3o <em>0</em></button>\n      <button class=\"chip\" id=\"chBlk\" data-fx=\"blk\" data-ic=\"lock\" data-tip=\"Itens com BLOCK do comercial\">Block <em>0</em></button>\n      <button class=\"chip\" id=\"chCrit\" data-fx=\"crit\" data-ic=\"crit\" data-tip=\"Cr\u00edticos: nosso PDV ficou acima do menor pre\u00e7o do mercado em 30% ou mais dos dias de pesquisa\">Cr\u00edticos <em>0</em></button>\n      <button class=\"chip\" id=\"chAce\" data-fx=\"ace\" data-ic=\"check\" data-tip=\"S\u00f3 os pre\u00e7os com aceite: o que vai para a importa\u00e7\u00e3o\">Aceitos <em>0</em></button>\n      <button class=\"chip\" id=\"chOpt\" data-fx=\"opt\" data-ic=\"robo\" data-tip=\"S\u00f3 os itens ajustados pelo Optimus\" style=\"display:none\">Optimus <em>0</em></button>\n      <span class=\"cnt\" id=\"cnt\"></span>\n    </div>\n    <div id=\"scroll\" tabindex=\"0\"><div class=\"hdr\" id=\"hdr\"></div><div id=\"body\"></div></div>\n  </div>\n</div>\n<nav class=\"dock glass\" id=\"dock\">\n  <button class=\"ib robo\" id=\"bOpt\" data-tip=\"Optimus: an\u00e1lise inteligente dos itens filtrados\" data-ic=\"robo\"></button>\n  <span class=\"sep\"></span>\n  <button class=\"ib gr\" id=\"bAll\" data-tip=\"Aceitar todos os itens filtrados que est\u00e3o fora da regra de corte\" data-ic=\"check\"></button>\n  \n  \n  <button class=\"ib\" id=\"bReset\" data-tip=\"Voltar pre\u00e7os e aceites para a sugest\u00e3o do motor\" data-ic=\"undo\"></button>\n  <span class=\"sep\"></span>\n  <button class=\"ib\" id=\"bRegras\" data-tip=\"Regra de Neg\u00f3cio: formato de acompanhamento por estado ou filial\" data-ic=\"regra\"></button><button class=\"ib\" id=\"bPP\" data-tip=\"Universo PP (Primeiro Pre\u00e7o): Low Price por categoria, linha e unidade\" data-ic=\"pp\"></button>\n  <button class=\"ib\" id=\"bCols\" data-tip=\"Colunas e vis\u00e3o salva no seu perfil\" data-ic=\"cols\"></button>\n  <button class=\"ib\" id=\"bRnd\" data-tip=\"Regra de arredondamento\" data-ic=\"rnd\"></button>\n  <button class=\"ib\" id=\"bPiso\" data-tip=\"Piso de margem por estado\" data-ic=\"piso\"></button>\n  <span class=\"sep\"></span>\n  <button class=\"ib pri\" id=\"bExp\" data-tip=\"Importa\u00e7\u00e3o (layout PRICE do Pre\u00e7o Bot)\" data-ic=\"up\"></button>\n  <button class=\"ib\" id=\"bProp\" data-tip=\"Importa\u00e7\u00e3o de proporcionais (filhos do produto PAI)\" data-ic=\"prop\"></button>\n  <button class=\"ib\" id=\"bBkp\" data-tip=\"Backup: a precifica\u00e7\u00e3o dos \u00faltimos 3 dias, como estava antes de importar\" data-ic=\"bkp\"></button>\n  <button class=\"ib\" id=\"bSugAll\" data-tip=\"Aceitar todas as sugest\u00f5es do comprador (itens filtrados)\" data-ic=\"send\"></button>\n  <button class=\"ib\" id=\"bXlsA\" data-tip=\"Exportar a an\u00e1lise da grade para Excel\" data-ic=\"xls\"></button>\n  <button class=\"ib\" id=\"bFoco\" data-tip=\"Modo foco em tela cheia\" data-ic=\"foco\"></button>\n  <button class=\"ib\" id=\"bTema\" data-tip=\"Alternar tema claro ou escuro\" data-ic=\"tema\"></button>\n</nav>\n<div class=\"pop glass\" id=\"pRegras\"></div>\n<div class=\"pop glass larga\" id=\"pCols\"></div>\n<div class=\"pop glass\" id=\"pRnd\"></div>\n<div class=\"pop glass\" id=\"pPiso\"></div>\n<div class=\"pop glass\" id=\"pExp\"></div>\n<div class=\"pop glass\" id=\"pProp\"></div>\n<div class=\"pop glass larga\" id=\"pOpt\"></div>\n<div class=\"pop glass larga\" id=\"pBkp\"></div>\n<div class=\"modal\" id=\"modal\"></div>\n<div id=\"tip\"></div><div class=\"toast\" id=\"toast\"></div>\n";
+const MARCACAO = "<div id=\"app\">\n  <header class=\"topo\">\n    <div class=\"marca\"><h1 id=\"titulo\"></h1><small id=\"escopo\"></small></div>\n    <nav class=\"dock\" id=\"dock\" aria-label=\"A\u00e7\u00f5es da mesa\">\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bRegras\" data-tip=\"Regra de Neg\u00f3cio: formato de acompanhamento por estado ou filial\" data-ic=\"regra\"></button>\n        <button class=\"ib\" id=\"bPP\" data-tip=\"Universo PP (Primeiro Pre\u00e7o): Low Price por categoria, linha e unidade\" data-ic=\"pp\"></button>\n        <button class=\"ib\" id=\"bRnd\" data-tip=\"Regra de arredondamento\" data-ic=\"rnd\"></button>\n        <button class=\"ib\" id=\"bPiso\" data-tip=\"Piso de margem por estado\" data-ic=\"piso\"></button>\n        <button class=\"ib\" id=\"bCols\" data-tip=\"Colunas e vis\u00e3o salva no seu perfil\" data-ic=\"cols\"></button>\n      </div>\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bProp\" data-tip=\"Importa\u00e7\u00e3o de proporcionais (filhos do produto PAI)\" data-ic=\"prop\"></button>\n        <button class=\"ib\" id=\"bBkp\" data-tip=\"Backup: a precifica\u00e7\u00e3o dos \u00faltimos 3 dias, como estava antes de importar\" data-ic=\"bkp\"></button>\n        <button class=\"ib\" id=\"bSugAll\" data-tip=\"Aceitar todas as sugest\u00f5es do comprador (itens filtrados)\" data-ic=\"send\"></button>\n        <button class=\"ib\" id=\"bXlsA\" data-tip=\"Exportar a an\u00e1lise da grade para Excel\" data-ic=\"xls\"></button>\n      </div>\n      <div class=\"dgrp\">\n        <button class=\"ib\" id=\"bReset\" data-tip=\"Voltar pre\u00e7os e aceites para a sugest\u00e3o do motor\" data-ic=\"undo\"></button>\n        <button class=\"ib\" id=\"bFoco\" data-tip=\"Modo foco em tela cheia\" data-ic=\"foco\"></button>\n        <button class=\"ib\" id=\"bTema\" data-tip=\"Alternar tema claro ou escuro\" data-ic=\"tema\"></button>\n      </div>\n      <div class=\"dpri\">\n        <button class=\"ib lab robo\" id=\"bOpt\" data-tip=\"Optimus: an\u00e1lise inteligente dos itens filtrados\" data-ic=\"robo\"><span class=\"lb\">Optimus</span></button>\n        <button class=\"ib lab gr\" id=\"bAll\" data-tip=\"Aceitar todos os itens filtrados que est\u00e3o fora da regra de corte\" data-ic=\"check\"><span class=\"lb\">Aceitar filtrados</span></button>\n        <button class=\"ib lab pri\" id=\"bExp\" data-tip=\"Importa\u00e7\u00e3o (layout PRICE do Pre\u00e7o Bot)\" data-ic=\"up\"><span class=\"lb\">Importa\u00e7\u00e3o</span></button>\n      </div>\n    </nav>\n  </header>\n  <section class=\"placar\" id=\"kpis\" aria-label=\"Resultado dos pre\u00e7os aceitos\"></section>\n  <div class=\"linha2\">\n    <div class=\"glass histc\">\n      <div class=\"hhead\"><span class=\"htit\">Concorr\u00eancia <small id=\"histSub\"></small></span><div class=\"hchips\" id=\"hChips\"></div>\n        <span class=\"hseg\" id=\"hSeg\"><button data-hm=\"v\" class=\"on\">Varejo</button><button data-hm=\"a\">Atacado</button></span></div>\n      <div id=\"hist\"></div>\n    </div>\n    <div class=\"glass resumo\" id=\"resumo\"></div>\n  </div>\n  <div class=\"gridbox glass\">\n    <div class=\"tools\">\n      <input type=\"search\" id=\"q\" placeholder=\"Buscar produto, filial ou concorrente\">\n      <div class=\"fgrp\"><span class=\"fcap\">Regra aplicada</span><div class=\"fseg\">\n        <button class=\"chip\" data-rg=\"4\" data-ic=\"obj\" data-tip=\"Itens sem pesquisa que foram para a margem objetiva\">Objetiva</button>\n        <button class=\"chip\" data-rg=\"3\" data-ic=\"piso\" data-tip=\"Itens que pararam na margem m\u00ednima\">M\u00ednima</button>\n        <button class=\"chip\" data-rg=\"2\" data-ic=\"teto\" data-tip=\"Itens que pararam na margem m\u00e1xima\">M\u00e1xima</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Novo pre\u00e7o</span><div class=\"fseg\">\n        <button class=\"chip\" data-fx=\"neg\" data-ic=\"tdDn\" data-tip=\"Novo varejo abaixo do custo\">Negativos</button>\n        <button class=\"chip\" data-fx=\"pos\" data-ic=\"tdUp\" data-tip=\"Novo varejo acima do custo\">Positivos</button>\n        <button class=\"chip\" data-fx=\"ipf\" data-ic=\"alerta\" data-tip=\"IP novo acima de 100,9%: mais caro que o mercado\">IP fora</button></div></div>\n      <div class=\"fgrp\"><span class=\"fcap\">Sinais</span><div class=\"fseg\">\n        <button class=\"chip\" id=\"chSug\" data-fx=\"sug\" data-ic=\"send\" data-tip=\"Itens com sugest\u00e3o do comprador pendente hoje\">Sugest\u00e3o <em>0</em></button>\n        <button class=\"chip\" id=\"chBlk\" data-fx=\"blk\" data-ic=\"lock\" data-tip=\"Itens com BLOCK do comercial\">Block <em>0</em></button>\n        <button class=\"chip\" id=\"chCrit\" data-fx=\"crit\" data-ic=\"crit\" data-tip=\"Cr\u00edticos: nosso PDV ficou acima do menor pre\u00e7o dos concorrentes da filial em 30% ou mais dos dias de pesquisa\">Cr\u00edticos <em>0</em></button>\n        <button class=\"chip\" id=\"chAce\" data-fx=\"ace\" data-ic=\"check\" data-tip=\"S\u00f3 os pre\u00e7os com aceite: o que vai para a importa\u00e7\u00e3o\">Aceitos <em>0</em></button>\n        <button class=\"chip\" id=\"chOpt\" data-fx=\"opt\" data-ic=\"robo\" data-tip=\"S\u00f3 os itens ajustados pelo Optimus\" style=\"display:none\">Optimus <em>0</em></button></div></div>\n      <button class=\"chip solo\" id=\"chCasc\" data-ic=\"layers\" data-tip=\"Ver por produto, com as filiais dentro (cascata)\">Por produto</button>\n      <span class=\"cnt\" id=\"cnt\"></span>\n    </div>\n    <div id=\"scroll\" tabindex=\"0\"><div class=\"hdr\" id=\"hdr\"></div><div id=\"body\"></div></div>\n  </div>\n</div>\n<div class=\"pop glass\" id=\"pRegras\"></div>\n<div class=\"pop glass larga\" id=\"pCols\"></div>\n<div class=\"pop glass\" id=\"pRnd\"></div>\n<div class=\"pop glass\" id=\"pPiso\"></div>\n<div class=\"pop glass\" id=\"pExp\"></div>\n<div class=\"pop glass\" id=\"pProp\"></div>\n<div class=\"pop glass larga\" id=\"pOpt\"></div>\n<div class=\"pop glass larga\" id=\"pBkp\"></div>\n<div class=\"modal\" id=\"modal\"></div>\n<div id=\"tip\"></div><div class=\"toast\" id=\"toast\"></div>\n";
 /* ===================== protocolo de componente do Streamlit (sem biblioteca) ===================== */
 const ST = {
   send(type, extra){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, extra || {}), '*'); },
@@ -1714,8 +1789,7 @@ document.querySelectorAll('[data-ic2]').forEach(h => h.insertAdjacentHTML('after
   on(document, 'mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.classList.remove('on'); return; }
     tip.textContent = t.dataset.tip; const r = t.getBoundingClientRect(); tip.classList.add('on');
     const w = tip.offsetWidth, h = tip.offsetHeight;
-    if (t.closest('.dock')) { tip.style.left = (r.left - w - 10) + 'px'; tip.style.top = (r.top + r.height / 2 - h / 2) + 'px'; }
-    else { tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.top = (r.bottom + h + 14 > innerHeight ? r.top - h - 8 : r.bottom + 8) + 'px'; } });
+    { tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; tip.style.top = (r.bottom + h + 14 > innerHeight ? r.top - h - 8 : r.bottom + 8) + 'px'; } });
 
   const MOBJ = 10, MMAX = 30, CENT = 0.01, CORTE = 1.5, DESC_MAX = 0.15, DDE_META = 60;
   const REGRA_RND = {
@@ -1967,6 +2041,21 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const faixa = i => `Faixa permitida: mínimo ${R$(MN[i])} (${origemMin(i)}) até máximo ${R$(MX[i])} (margem máxima ${origemMax(i)}).`;
   function explicaRegra(i){
     const L = [];
+    /* Universo PP: o item roda em outra regra (no lugar da Regra de Negócio da equipe) */
+    const ppr_ = D.ppr ? D.ppr[i] : 0, ppg_ = D.ppg ? D.ppg[i] : -1;
+    if (ppr_ > 0 && ppg_ >= 0) {
+      const gN = (D.ppn && D.ppn[ppg_]) || 'categoria + linha + unidade', lowN = (D.ppl && D.ppl[ppg_]) || '', esc_ = (D.ppe && D.ppe[ppg_]) || '';
+      L.push('UNIVERSO PP (PRIMEIRO PREÇO): ESTE ITEM RODA EM OUTRA REGRA',
+        `Grupo ${gN}, configuração ${esc_}. Nesse grupo vale o Universo PP, no lugar da Regra de Negócio da equipe.`);
+      if (ppr_ === 1) { const m = ppMenor(i);
+        L.push(`Este produto é o LOW PRICE do grupo: menor preço de mercado do grupo na filial${m > 0 ? ` (${R$(m)})` : ''} − 0,01.`
+          + (RG[i] === 10 ? '' : m > 0 ? '' : ' Sem preço de mercado no grupo nesta filial: segue a regra normal.')); }
+      else { const [mv_] = semPesq(i) ? [0] : modaItem(i), mo_ = mv_ > 0 ? mv_ : D.mo[i] > 0 ? D.mo[i] : 0;
+        L.push(`O Low Price do grupo é ${lowN || 'não definido (nenhum produto escolhido)'}; os demais produtos do grupo, como este, vão para a moda da filial${mo_ > 0 ? ` (${R$(mo_)})` : ''}.`
+          + (RG[i] === 11 ? '' : mo_ > 0 ? '' : ' Sem moda para este item: segue a regra normal.')); }
+      if (RG[i] === 10 || RG[i] === 11) L.push(faixa(i));
+      L.push('');
+    }
     if (RG[i] === 9) L.push('PREÇO TARGET DO FORNECEDOR', `Este item tem preço target de ${R$(D.tgt[i])} (preço flat do fornecedor), válido até ${D.tga[i] || '–'}.`,
       'Programe com o tipo de oferta 11 (comercial). O atacado sai do varejo com a base de redução padrão. Enquanto o target estiver programado no PDV, o item fica sem recomendação até acabar a vigência.');
     if (RG[i] === 8) L.push('PREÇO TARGET VIGENTE', `O PDV já está no target de ${R$(D.tgt[i])} com tipo ${D.tipos[D.ti[i]] || ''}. Sem recomendação até ${D.tga[i] || '–'} (35 dias da importação).`);
@@ -2055,7 +2144,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     return `<span class="${cor}" data-tip="${esc(`Sugestão do comprador ${x.usuario}: varejo ${brl(+x.varejo)}, atacado ${brl(+x.atacado || +x.varejo)}. Motivo: ${x.motivo}${x.observacao ? ' (' + x.observacao + ')' : ''}${x.fora_parametros ? '. Fora da mínima/máxima (confirmado pelo comprador)' : ''}. ${x.status === 'pendente' ? 'Pendente: vale só hoje.' : x.status === 'aceita' ? 'Aceita por ' + (x.decidido_por || 'Pricing') + '.' : 'Rejeitada por ' + (x.decidido_por || 'Pricing') + ': ' + (x.motivo_rejeicao || '')}`)}">${ic('send')}${txt}</span>`; };
   /* item crítico: mais caro que o menor preço do mercado em 30% ou mais dos dias de pesquisa (sem sinal com pouca referência) */
   const seloCrit = i => { if (!D.crit || !D.crit[i]) return '';
-    return `<span class="crit" data-tip="Olhe com calma: nosso PDV ficou acima do menor preço do mercado em ${D.cpct[i]}% dos ${D.cdias[i]} dias com pesquisa válida">${ic('crit')}${D.cpct[i]}%</span>`; };
+    return `<span class="crit" data-tip="Olhe com calma: nosso PDV ficou acima do menor preço dos concorrentes da filial em ${D.cpct[i]}% dos ${D.cdias[i]} dias com pesquisa válida">${ic('crit')}${D.cpct[i]}%</span>`; };
   const seloBlk = i => { const b = BKI[i]; if (!b) return '';
     return `<span class="blk" data-tip="${esc(`BLOCK do comercial: ${b.motivo}${b.observacao ? ' (' + b.observacao + ')' : ''}. Por ${b.usuario} em ${String(b.criado_em || '').slice(0, 10).split('-').reverse().join('/')}. Preço vencedor do block: ${brl(+b.preco_vencedor)} (${titulo_(curto(b.concorrente || '').split(' - ')[0])}${b.data_pesquisa ? ', ' + b.data_pesquisa : ''}). Dura pelo menos 3 dias e até esse preço sair da análise; só aceita preço manual pelo menos 2% diferente dele.`)}">${ic('lock')}BLOCK</span>`; };
   col('prod', 'Produto', 'Identificação', 280, i => (SUB(i) ? `${esc(D.produtos[D.pi[i]])}<span class="subp" data-tip="Troca de PAI: o produto PAI ${SUB(i)} está sem estoque nesta filial, então este similar 100% de maior venda é precificado no lugar dele.">${ic('troca')}${SUB(i)}</span>` : esc(D.produtos[D.pi[i]])) + seloBlk(i) + seloSug(i) + seloCrit(i), i => D.produtos[D.pi[i]], '', () => D.produtos);
@@ -2479,11 +2568,12 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       ['Sobem', nf0.format(sobe), `<i>${aceitos ? pct(sobe / aceitos) : '0%'} dos aceitos</i>`, 'var(--up)', 'tdUp'],
       ['Baixam', nf0.format(baixa), `<i>${aceitos ? pct(baixa / aceitos) : '0%'} dos aceitos</i>`, 'var(--down)', 'tdDn'],
       ['IP novo', isFinite(ip1) ? nf1.format(ip1 * 100) : '–', `<i class="${ip1 < ip0 ? 'pos' : ip1 > ip0 ? 'neg' : ''}">hoje ${isFinite(ip0) ? nf1.format(ip0 * 100) : '–'}</i>`, 'var(--primary)', 'merc'],
-      ['Margem nova', isFinite(mg1) ? vneg(mg1, pct(mg1)) : '–', `<i class="${mg1 >= mg0 ? 'pos' : 'neg'}">hoje ${isFinite(mg0) ? pct(mg0) : '–'} nos aceitos</i>`, 'var(--amber)', 'pct'],
-      ['Lucro adicional/mês', 'R$ ' + mil(ganho), `<i>R$ ${nf0.format(ganho)}: ganho com as subidas de preço</i>`, 'var(--up)', 'cash'],
-      ['Investimento/mês', 'R$ ' + mil(inv), `<i>R$ ${nf0.format(inv)}: custo das baixas de preço</i>`, 'var(--down)', 'tdDn'],
-      ['Saldo/mês', vneg(saldo, `${saldo >= 0 ? '+' : '−'}R$ ${mil(Math.abs(saldo))}`), `<i>${saldo >= 0 ? '+' : '−'}R$ ${nf0.format(Math.abs(saldo))} nos ${nf0.format(aceitos)} itens aceitos</i>`, saldo >= 0 ? 'var(--up)' : 'var(--down)', 'cash']];
-    $('kpis').innerHTML = K.map(([t, v, sub, c, n]) => `<div class="kc" style="--t:${c}" data-tip="${t}: ${sub.replace(/<[^>]+>/g, '')}">${ic(n, c)}<span>${t}</span><b>${v}</b></div>`).join('');
+      ['Margem nova', isFinite(mg1) ? vneg(mg1, pct(mg1)) : '–', `<i class="${isFinite(mg1) && isFinite(mg0) ? (mg1 >= mg0 ? 'pos' : 'neg') : ''}">hoje ${isFinite(mg0) ? pct(mg0) : '–'} nos aceitos</i>`, 'var(--amber)', 'pct'],
+      ['Lucro adicional/mês', 'R$ ' + mil(ganho), `<i>nas subidas de preço</i>`, 'var(--up)', 'cash'],
+      ['Investimento/mês', 'R$ ' + mil(inv), `<i>nas baixas de preço</i>`, 'var(--down)', 'tdDn'],
+      ['Saldo/mês', vneg(saldo, `${saldo >= 0 ? '+' : '−'}R$ ${mil(Math.abs(saldo))}`), `<i>lucro − investimento</i>`, saldo >= 0 ? 'var(--up)' : 'var(--down)', 'cash']];
+    /* placar: um painel só, número grande e a comparação embaixo; o saldo do mês fecha a linha em destaque */
+    $('kpis').innerHTML = K.map(([t, v, sub], k) => `<div class="pc${k === K.length - 1 ? ' saldo ' + (saldo > 0.5 ? 'sp' : saldo < -0.5 ? 'sn' : 's0') : ''}" data-tip="${t}: ${String(v).replace(/<[^>]+>/g, '')} (${sub.replace(/<[^>]+>/g, '')})"><span>${t}</span><b>${v}</b>${sub}</div>`).join('');
     const rm = Math.max(...rc, 1), cm = Math.max(...cc, sem, 1);
     $('pRegras').innerHTML = `<div class="regp"><h4>Regra de negócio</h4><p>Motivo da formação do novo preço. Clique para filtrar a grade.</p><div class="lista">`
       + ORDEM_R.map(k => { const [t, n, c] = REGRAS[k]; return `<div class="rg${F.regra === k ? ' on' : ''}" data-rgf="${k}">${ic(n, c)}<span>${t}</span><div class="bar"><i style="width:${100 * rc[k] / rm}%;background:${c}"></i></div><b>${nf0.format(rc[k])}</b></div>`; }).join('')
@@ -2533,7 +2623,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     const our = dias.map(t => nn[t] ? nos[t] / nn[t] : null), mer = dias.map(t => isFinite(mn[t]) ? mn[t] : null), moda = HMODO === 'a' ? D.ma[i] : D.mo[i];
     const vals = mer.filter(v => v > 0).concat(moda > 0 ? [moda] : [], our.filter(v => v > 0));
     if (!vals.length) { box.innerHTML = '<div class="hvazio">Sem coletas da concorrência para este filtro.</div>'; HDADOS = null; return; }
-    const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03, Wd = Math.max(420, box.clientWidth || 800), Ht = 178, pl = 8, pr = 54, pt = 16, pb = 16;
+    const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03, Wd = Math.max(420, box.clientWidth || 800), Ht = 200, pl = 8, pr = 54, pt = 16, pb = 16;
     const X = n => pl + (Wd - pl - pr) * (dias.length > 1 ? n / (dias.length - 1) : 0.5), Y = v => pt + (Ht - pt - pb) * (1 - (v - lo) / (hi - lo || 1));
     const pts = mer.map((v, n) => v == null ? null : [X(n), Y(v), v, n]).filter(Boolean);
     let linha = '', area = '';
@@ -2662,7 +2752,10 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   /* ---------- painéis: arredondamento, piso e importação ---------- */
   const pops = ['pRegras', 'pCols', 'pRnd', 'pPiso', 'pExp', 'pProp', 'pOpt', 'pBkp'];
   function abrir(id, botao){ pops.forEach(p => $(p).classList.toggle('on', p === id && !$(p).classList.contains('on')));
-    const p = $(id); if (p.classList.contains('on') && botao) { const r = botao.getBoundingClientRect(); p.style.top = Math.max(8, Math.min(innerHeight - p.offsetHeight - 8, r.top - 10)) + 'px'; } }
+    /* o painel abre logo abaixo do botão do topo, alinhado pela direita dele */
+    const p = $(id); if (p.classList.contains('on') && botao) { const r = botao.getBoundingClientRect();
+      p.style.top = Math.max(8, Math.min(innerHeight - p.offsetHeight - 8, r.bottom + 8)) + 'px';
+      p.style.setProperty('right', Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, innerWidth - r.right)) + 'px', 'important'); } }
   on(document, 'click', e => { if (!e.target.closest('.pop') && !e.target.closest('#bRegras,#bCols,#bRnd,#bPiso,#bExp,#bProp,#bOpt,#bBkp,.modal')) pops.forEach(p => $(p).classList.remove('on')); });
   on(document, 'keydown', e => { if (e.key === 'Escape') pops.forEach(p => $(p).classList.remove('on')); });
   const faixas = [['A', 'Até R$ 10,99'], ['B', 'R$ 11,00 a R$ 19,99'], ['C', 'R$ 20,00 a R$ 40,00'], ['D', 'Acima de R$ 40,00']];
