@@ -71,8 +71,9 @@ def _relatorio_padrao() -> dict | None:
 
 
 @st.cache_resource(show_spinner=False, max_entries=1)
-def _com_1067(base_id: str, em_1067: str, _df: pd.DataFrame, _meta: dict, _pacote: dict) -> tuple[pd.DataFrame, dict]:
-    """Base do HTML somada à 1067 (sem mexer na cópia em cache do HTML)."""
+def _com_1067(base_id: str, em_1067: str, _df: pd.DataFrame, _meta: dict, _pacote: dict, versao: str = "") -> tuple[pd.DataFrame, dict]:
+    """Base do HTML somada à 1067 (sem mexer na cópia em cache do HTML). A versão do leitor entra na chave: uma regra nova do
+    vencedor (gmat_reader.VERSAO) refaz a conta; sem ela, a base somada à 1067 ficava com a conta antiga até reiniciar o app."""
     from core import pesquisa_1067 as p67
     ext = p67.para_indices(_pacote, _df, _meta["coletas"]["K"])
     df = _df.assign()                                     # cópia rasa: só as colunas do vencedor são trocadas
@@ -130,7 +131,7 @@ def base_atual() -> tuple[pd.DataFrame, dict, dict] | None:
     base_id = f"{rel.get('id')}:{rel.get('atualizado_em')}"
     pacote = p67.carregar(base_id)
     if pacote and meta.get("coletas"):
-        df, meta = _com_1067(base_id, pacote["meta"]["em"], df, meta, pacote)
+        df, meta = _com_1067(base_id, pacote["meta"]["em"], df, meta, pacote, gr.VERSAO)
     return df, meta, rel
 
 
