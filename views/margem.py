@@ -97,7 +97,7 @@ def render() -> None:
     if not ufs:
         ui.vazio("Nenhum estado atribuído ao seu usuário", "Peça ao administrador para definir seus estados na Administração.")
         return
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}"
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:1rem 1rem 0 1rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
             "[data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock']{gap:.4rem}"
             ".st-key-mg_topo{gap:8px}.st-key-mg_topo [data-testid='stElementContainer']{flex:1 1 0;min-width:0}</style>")
     # filtros: um, vários ou todos os estados; filiais; departamento; comprador; categoria; fornecedor

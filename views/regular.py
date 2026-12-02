@@ -197,16 +197,22 @@ def _fonte() -> tuple[pd.DataFrame, dict, dict] | None:
     return None
 
 
-def _filtros(df: pd.DataFrame) -> dict:
-    """Filtros numa gaveta lateral com fundo desfocado, aplicados na hora a cada clique."""
+def _filtros_resumo() -> tuple[int, str]:
+    """Quantos filtros estão ativos e o resumo em texto (para o botão e o topo da gaveta)."""
     ss = st.session_state
     for k, v in PADRAO.items():
         ss.setdefault(f"rf_{k}", list(v) if isinstance(v, list) else v)
     # "Com pesquisa" e "Só cesta" vêm ligados ao abrir e contam como filtros ativos
     ativos = sum(bool(ss[f"rf_{c}"]) for c in FILTROS) + 1 + bool(ss.rf_cesta)
     resumo = ", ".join([ss.rf_pesquisa] + (["só cesta"] if ss.rf_cesta else []) + [f"{c.lower()} ({len(ss[f'rf_{c}'])})" for c in FILTROS if ss[f"rf_{c}"]])
-    with st.popover(f"Filtros · {ativos}" if ativos else "Filtros", icon=":material/filter_list:", help="Filtros da análise"):
-        ui.gaveta_topo("Filtros", resumo)
+    return ativos, resumo
+
+
+def _filtros(df: pd.DataFrame) -> dict:
+    """Filtros da análise (aba da gaveta Filtros e ajustes), aplicados na hora a cada clique."""
+    ss = st.session_state
+    _filtros_resumo()
+    if True:                                # corpo da aba "Filtros" da gaveta única (Filtros e ajustes)
         st.segmented_control("Itens", ["Com pesquisa", "Sem pesquisa"], key="rf_pesquisa", required=True, width="stretch",
                              help="Sem pesquisa: o varejo vai para a margem objetiva e o atacado sai do objetivo com a base de redução.")
         for col in FILTROS:
@@ -291,8 +297,7 @@ def _data_base(rel: dict, meta: dict) -> str:
 def _uploads(rel: dict, meta_base: dict, df_base: pd.DataFrame | None = None, so_target: bool = False) -> None:
     """Um único botão de upload: pesquisa 1067, regras de margem (Profimetrics), base PROP%, trava mínima e preço target.
     Na visão do Comercial, só o preço target."""
-    with st.popover("", icon=":material/cloud_upload:", help="Uploads" + (": preço target" if so_target else ": pesquisa 1067, regras de margem, proporções, trava e preço target")):
-        ui.gaveta_topo("Uploads", "Preço target do fornecedor" if so_target else "Pesquisa do dia, regras de margem, proporcionais e preço target")
+    if True:                                # corpo da aba "Uploads" da gaveta única (Filtros e ajustes)
         if so_target:
             _target(df_base)
             return
@@ -459,8 +464,7 @@ def _formacao(df: pd.DataFrame) -> str:
     params = pm.carregar()
     admin = auth.eh_admin()
     with st.container(key="reg_regra"):
-        with st.popover("", icon=":material/rule:", help="Regra de Negócio: formato de acompanhamento por estado ou filial"):
-            ui.gaveta_topo("Regra de Negócio", "Vale para toda a equipe")
+        if True:                            # corpo da aba "Regra" da gaveta única (Filtros e ajustes)
             st.caption("Escolha o estado (e, se quiser, filiais dele). A regra da filial tem prioridade sobre a do estado. "
                        "Sem regra cadastrada, vale Mercado − 0,01." + ("" if admin else " Sua mudança vai para aprovação do administrador."))
             ufs = sorted({str(e).split(" - ")[0].strip() for e in df["Estado"].astype(str).unique() if str(e).strip()})
@@ -868,9 +872,10 @@ def _abrir_backup(caminho: str, versao: str) -> dict:
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}"
-            # filtros e regras ficam na barra do topo, ao lado dos botões de tela cheia e tema
-            ".st-key-reg_topo{position:fixed !important;top:11px;right:168px;z-index:1000002;width:auto !important;gap:6px}"
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:.75rem 1rem 0 1rem !important}"
+            "@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
+            # o botão de verdade da gaveta fica fora da tela: quem o aciona é o botão "Filtros" da barra da mesa
+            ".st-key-reg_topo{position:fixed !important;top:0;left:-9999px;width:1px !important;height:1px;overflow:hidden;opacity:0;z-index:-1}"
             ".st-key-reg_topo [data-testid='stPopover'] > div > button,.st-key-reg_topo [data-testid='stPopover'] button,"
             ".st-key-reg_pp_abrir button{height:38px;min-height:38px;"
             "border-radius:19px;padding:0 12px;background:var(--ps-surface);border:1px solid var(--ps-line)}"
@@ -898,16 +903,35 @@ def render() -> None:
             ui.vazio("Sem lojas nos seus estados", f"A base não tem lojas de {', '.join(permitidos)}.")
             return
 
+    # Um botão só, "Filtros e ajustes", abre a gaveta com tudo o que ficava no topo: visão, filtros, Regra de Negócio,
+    # uploads e Universo PP. O botão de verdade fica escondido; quem abre é o botão "Filtros" da barra da própria mesa.
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="reg_topo"):
-        modo = _modo_visao()
-        f = _filtros(df_all)
+        ativos, resumo = _filtros_resumo()
+        with st.container(key="reg_menu"):
+            with st.popover(f"Filtros · {ativos}" if ativos else "Filtros", icon=":material/tune:", help="Filtros e ajustes da mesa"):
+                ui.gaveta_topo("Filtros e ajustes", resumo)
+                modo = _modo_visao()
+                if modo == "pricing":
+                    a_fil, a_reg, a_up, a_pp = st.tabs(["Filtros", "Regra", "Uploads", "Universo PP"])
+                else:
+                    a_fil, a_up = st.tabs(["Filtros", "Preço target"])
+                with a_fil:
+                    f = _filtros(df_all)
+                if modo == "pricing":
+                    with a_reg:
+                        formato = _formacao(df_all)
+                    with a_up:
+                        _uploads(rel, meta, df_all)
+                    with a_pp:
+                        st.caption("Low Price por categoria, linha e unidade de medida, por estado ou filial. A janela abre por cima da mesa.")
+                        if st.button("Abrir o Universo PP", icon=":material/sell:", width="stretch", key="reg_pp_btn2"):
+                            _dialogo_pp(df_all)
+                else:
+                    formato = "mercado"
+                    with a_up:
+                        _uploads(rel, meta, df_all, so_target=True)
         if modo == "pricing":
-            formato = _formacao(df_all)
-            _botao_pp(df_all)
-            _uploads(rel, meta, df_all)
-        else:
-            formato = "mercado"
-            _uploads(rel, meta, df_all, so_target=True)
+            _botao_pp(df_all)                # atalho escondido: o ícone do Universo PP na barra da mesa abre a janela direto
         ao_vivo = _controle_ao_vivo(modo, df_all, rel)
     regras, _ = pf.carregar()
     dtfim = meta.get("com_data_fim", 0)

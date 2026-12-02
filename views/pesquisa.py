@@ -33,7 +33,7 @@ def _opcoes(df, coluna: str) -> list[str]:
 
 def render() -> None:
     st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}"
-            ".st-key-mk_topo{position:fixed !important;top:11px;right:168px;z-index:1000002;width:auto !important;gap:6px}"
+            ".st-key-mk_topo{position:fixed !important;top:11px;right:20px;z-index:1000002;width:auto !important;gap:6px}"
             ".st-key-mk_topo [data-testid='stPopover'] button{height:38px;min-height:38px;border-radius:19px;padding:0 12px;"
             "background:var(--ps-surface);border:1px solid var(--ps-line)}</style>")
     try:
