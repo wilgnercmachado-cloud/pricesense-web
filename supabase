@@ -325,3 +325,29 @@ notify pgrst, 'reload schema';
 end $$;
 
 notify pgrst, 'reload schema';
+-- ============================================================================================
+-- Bloco 23 · Concorrência por filial (aba Concorrência de Filtros e ajustes) — 02/12/2026
+-- Rode uma vez no SQL Editor do Supabase. Pode rodar de novo sem problema (só cria o que falta).
+--   * Toda loja que a filial já pesquisou começa LIGADA; aqui fica só o que foge do padrão:
+--     loja desligada (ativo = false) ou loja de outra filial indexada (indexado = true, com % por curva A, B e C).
+--   * filial e concorrente são os CÓDIGOS (ex.: 530 = MIX EUNAPOLIS; 3096 = SUPERMERCADOS BH - VILA VERDE).
+--   * Só administrador altera pelo site; vale para todos os usuários.
+-- ============================================================================================
+
+create table if not exists public.concorrencia_filial (
+  filial          bigint  not null,
+  concorrente     bigint  not null,
+  ativo           boolean not null default true,
+  indexado        boolean not null default false,
+  pct_a           numeric not null default 0,
+  pct_b           numeric not null default 0,
+  pct_c           numeric not null default 0,
+  atualizado_em   timestamptz not null default now(),
+  atualizado_por  text,
+  primary key (filial, concorrente)
+);
+
+notify pgrst, 'reload schema';
+
+-- confirmação: deve mostrar 0 linhas (tudo ligado) logo depois de criar
+select count(*) as configuracoes from public.concorrencia_filial;
