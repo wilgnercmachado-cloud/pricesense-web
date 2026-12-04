@@ -239,7 +239,7 @@ def _vazio():
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:3.5rem 1rem 0 1rem !important}"
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:.75rem 1rem 0 1rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
             ".st-key-promo_topo{position:fixed !important;top:11px;right:20px;z-index:1000002;width:auto !important;gap:6px}"
             ".st-key-promo_topo [data-testid='stPopover'] button{height:38px;min-height:38px;border-radius:19px;padding:0 12px;"
             "background:var(--ps-surface);border:1px solid var(--ps-line)}"

@@ -39,7 +39,7 @@ def _versao() -> tuple[str, dict | None]:
 
 
 def render() -> None:
-    st.html("<style>[data-testid='stMainBlockContainer']{max-width:1440px !important;padding:1.25rem 1.25rem 1rem 1.25rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}</style>")
+    st.html("<style>[data-testid='stMainBlockContainer']{max-width:1440px !important;padding:.75rem 1.25rem 1rem 1.25rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}</style>")
     paginas = st.session_state.get("_pages", {})
     try:
         versao, rel = _versao()

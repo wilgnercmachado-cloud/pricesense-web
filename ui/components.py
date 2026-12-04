@@ -529,6 +529,10 @@ const d = window.parent.document, w = window.parent;
   w.__psArrumaDireita = arrumaDireita;
   /* menu lateral: botão de encolher (só ícones) ou expandir; a escolha fica guardada neste navegador */
   const trilho = () => {
+    /* padrão por página (04/12/2026): no Início o menu abre expandido; ao entrar em outra página, encolhe. Dentro da página o
+       usuário ainda pode abrir ou fechar pelo botão; a regra volta a valer na próxima troca de página */
+    const rota = (w.location.pathname.replace(/[/]+$/, '').split('/').pop() || 'inicio').replace(/^[+]$/, 'inicio');
+    if (w.__psRota !== rota) { w.__psRota = rota; try { w.localStorage.setItem('ps_rail', rota === 'inicio' ? '0' : '1'); } catch (e) {} }
     let on = false; try { on = w.localStorage.getItem('ps_rail') === '1'; } catch (e) {}
     d.documentElement.classList.toggle('ps-rail', on);
     const cab = d.querySelector('[data-testid="stSidebarHeader"]');

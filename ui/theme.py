@@ -467,7 +467,13 @@ header[data-testid="stHeader"] { background: transparent !important; border: 0 !
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
 header[data-testid="stHeader"]::after, header[data-testid="stHeader"]::before { display: none !important; }
 header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointer-events: auto; }
-[data-testid="stMainBlockContainer"] { padding-top: 1.6rem; }
+[data-testid="stMainBlockContainer"] { padding-top: .75rem; }
+/* blocos que só carregam botões fixos (tema, aviso, sino, filtros): não ocupam lugar nem somam espaço no topo */
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-ps_tema),
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-ps_aviso),
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-ps_sino),
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-mk_topo),
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-promo_topo) { position: absolute !important; width: 0; height: 0; overflow: visible; }
 @media (max-width: 760px) {
   section[data-testid="stSidebar"]::after { display: none; }
   .st-key-ps_sino, #ps-fs, .st-key-ps_tema, html.ps-rail .st-key-ps_sino, html.ps-rail #ps-fs, html.ps-rail .st-key-ps_tema { top: 9px !important; bottom: auto !important; left: auto !important; }
