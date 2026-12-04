@@ -86,10 +86,20 @@ def render() -> None:
     with st.spinner("Montando a grade de mercado"):
         dados, info = mc.pacote_mercado_v3(versao, tuple(f["ufs"]), tuple(sorted(f["comp"])), tuple(sorted(f["deps"])),
                                            tuple(sorted(f["cats"])), tuple(sorted(f["fils"])), bool(f["cesta"]), df, meta)
+    diag = ""
+    if dados:
+        try:                                   # entradas da regra da PriceMetrics para o diagnóstico (botão direito)
+            from core import config_time as ct, parametros as pm, profimetrics as pf, trava as tv
+            tm = ct.carregar()
+            diag = mc.diagnostico_v3(f"{versao}|{ct.versao(tm)}", tuple(f["ufs"]), tuple(sorted(f["comp"])), tuple(sorted(f["deps"])),
+                                     tuple(sorted(f["cats"])), tuple(sorted(f["fils"])), bool(f["cesta"]), df,
+                                     pf.carregar()[0], tv.carregar(), pm.carregar(), tm)
+        except Exception:
+            diag = ""
     vazio = "Nenhum item com pesquisa para os filtros escolhidos."
     if info.get("excesso"):
         vazio = (f"O recorte tem {ui.numero(info['linhas'])} itens (filial × produto), acima de {ui.numero(mc.LIMITE_LINHAS_V3)}. "
                  "Abra os Filtros e escolha menos estados, filiais, compradores ou categorias, ou ligue Só cesta.")
     chave = hashlib.md5(f"{versao}|{sorted((k, str(v)) for k, v in f.items())}".encode()).hexdigest()[:12]
-    _MERCADO(dados=dados or None, vazio=vazio, chave=chave, tokens=_tokens(),
+    _MERCADO(dados=dados or None, diag=diag or None, vazio=vazio, chave=chave, tokens=_tokens(),
              fonte=theme.FONTE_URL, key="market_metrics_v2", default=None)

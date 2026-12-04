@@ -262,6 +262,22 @@ LIMITE_LINHAS_V3 = 45_000          # filial x produto na grade (acima disso, a t
 TIPOS_OK_V3 = (0, 1, 4)           # regular, promoção e ponto extra (os mesmos do preço vencedor)
 
 
+def _recorte_v3(ufs, compradores, deps, cats, filiais, so_cesta, df: pd.DataFrame) -> pd.DataFrame:
+    """Linhas filial x produto da grade do Market Metrics para os filtros (a mesma conta no pacote e no diagnóstico)."""
+    b = df[df["Estado"].astype(str).isin(ufs)]
+    if compradores and "Comprador" in b:
+        b = b[b["Comprador"].astype(str).isin(compradores)]
+    if deps and "Departamento" in b:
+        b = b[b["Departamento"].astype(str).isin(deps)]
+    if cats and "Categoria" in b:
+        b = b[b["Categoria"].astype(str).isin(cats)]
+    if filiais:
+        b = b[b["Filial"].astype(str).isin(filiais)]
+    if so_cesta and "Cesta" in b:
+        b = b[b["Cesta"].astype(str) == "CESTA"]
+    return b[b["cu"] > 0.09]
+
+
 @st.cache_resource(show_spinner=False, max_entries=4)
 def pacote_mercado_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str, ...], deps: tuple[str, ...], cats: tuple[str, ...],
                       filiais: tuple[str, ...], so_cesta: bool, _df: pd.DataFrame, _meta: dict) -> tuple[str, dict]:
@@ -276,18 +292,7 @@ def pacote_mercado_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str,
     h = _meta.get("hist")
     if not h or not ufs:
         return "", {"linhas": 0}
-    b = _df[_df["Estado"].astype(str).isin(ufs)]
-    if compradores and "Comprador" in b:
-        b = b[b["Comprador"].astype(str).isin(compradores)]
-    if deps and "Departamento" in b:
-        b = b[b["Departamento"].astype(str).isin(deps)]
-    if cats and "Categoria" in b:
-        b = b[b["Categoria"].astype(str).isin(cats)]
-    if filiais:
-        b = b[b["Filial"].astype(str).isin(filiais)]
-    if so_cesta and "Cesta" in b:
-        b = b[b["Cesta"].astype(str) == "CESTA"]
-    b = b[b["cu"] > 0.09]
+    b = _recorte_v3(ufs, compradores, deps, cats, filiais, so_cesta, _df)
     U = list(h["U"])
     if b.empty:
         return "", {"linhas": 0}
@@ -354,7 +359,7 @@ def pacote_mercado_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str,
               "cesta": [1 if x == "CESTA" else 0 for x in sv("Cesta")], "curva": curva.astype(int).tolist(),
               "cu": num("cu"), "vm": num("vm"), "am": num("am"), "tpdv": sv("Tipo de preço PDV"),
               "mk": num("mk"), "amk": num("amk"), "kv": [kpos.get(int(x), -1) for x in kv], "dpq": sv("Data pesquisa"), "tpq": sv("Tipo de preço"),
-              "mo": num("mo"), "ma": num("ma"), "mconc": sv("moda_conc"), "venda": num("venda", 0), "est": num("estoque", 0), "dde": num("dde", 0),
+              "mo": num("mo"), "ma": num("ma"), "mf": [int(x) if x == x else 0 for x in (b["moda_venc"] if "moda_venc" in b else [0] * len(b))], "mconc": sv("moda_conc"), "venda": num("venda", 0), "est": num("estoque", 0), "dde": num("dde", 0),
               "dir": sv("Diretor regional"), "classif": sv("Classificação"), "idade": num("idade", 0), "mcob": num("meta_cobertura", 0),
               "bred": num("base_red_atacado", 1), "acao": [1 if bool(x) else 0 for x in (b["em_acao"] if "em_acao" in b else [False] * len(b))]},
         "g": {"r": V["r"].astype(int).tolist(), "t": V["t"].astype(int).tolist(), "v": V["v"].astype(int).tolist(),
@@ -366,3 +371,75 @@ def pacote_mercado_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str,
         "OG": [str(x) for x in h.get("OG", [])],
     }
     return _gz(dados), {"linhas": int(len(b)), "celulas": int(len(V)), "coletas": int(len(D)), "filiais": len(fil_l), "produtos": len(prod_l)}
+
+
+# ---------------------------------------------------------------- diagnóstico do preço PDV (Market Metrics)
+TIPO_DIAG = "ACOMPANHAMENTO PRICE"
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+def diagnostico_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str, ...], deps: tuple[str, ...], cats: tuple[str, ...],
+                   filiais: tuple[str, ...], so_cesta: bool, _df: pd.DataFrame, _regras, _travas, _params, _time: dict) -> str:
+    """Entradas da regra de negócio da PriceMetrics, com a configuração de hoje, para as linhas da grade que são da
+    cesta, têm pesquisa e estão com PDV em ACOMPANHAMENTO PRICE (tipo 21). O navegador refaz a regra com elas e diz o
+    que levou ao preço atual. Tudo sai do que o servidor já tem em cache (regras, travas, parâmetros, target, Universo PP)."""
+    from core import concorrencia as cc, parametros as pm, profimetrics as pf, target as tg, universo_pp as up
+    from core.precificacao import _codigo
+    if not ufs:
+        return ""
+    b = _recorte_v3(ufs, compradores, deps, cats, filiais, so_cesta, _df)
+    if b.empty or len(b) > LIMITE_LINHAS_V3:
+        return ""
+    b = b.reset_index(drop=True)
+    curva = cc.curva_itens(b)
+    b = b.assign(Curva=np.array(list("ABC"))[curva])
+    tp = b["Tipo de preço PDV"].astype(str).str.upper() if "Tipo de preço PDV" in b else pd.Series("", index=b.index)
+    ces = b["Cesta"].astype(str) == "CESTA" if "Cesta" in b else pd.Series(False, index=b.index)
+    com = (b["mk"] > 0).to_numpy()
+    eleg = (ces & tp.str.contains(TIPO_DIAG, regex=False)).to_numpy() & com & (b["vm"] > 0).to_numpy()
+    if not eleg.any():
+        return ""
+    e = b[eleg]
+    r2 = lambda a: [round(float(x), 2) if x == x and x is not None else None for x in a]
+    # máxima do Profimetrics (sem regra: 30% da mesa)
+    if _regras is not None and len(_regras):
+        rg = pf.regras_por_item(_codigo(e["Filial"]), _codigo(e["Produto"]), _regras)
+        pmax = rg["mrg_max"].to_numpy(dtype=float)
+    else:
+        pmax = np.full(len(e), np.nan)
+    # trava mínima (acordo) por filial + produto
+    trava = np.full(len(e), np.nan)
+    if _travas is not None and len(_travas):
+        t = pd.Series(_travas["margem_min"].to_numpy(dtype=float),
+                      index=pd.MultiIndex.from_arrays([_travas["filial"].astype("int64").to_numpy(), _travas["produto"].astype("int64").to_numpy()]))
+        t = t[~t.index.duplicated(keep="last")]
+        fc = pd.to_numeric(_codigo(e["Filial"]), errors="coerce").fillna(-1).astype("int64").to_numpy()
+        pc = pd.to_numeric(_codigo(e["Produto"]), errors="coerce").fillna(-1).astype("int64").to_numpy()
+        trava = t.reindex(pd.MultiIndex.from_arrays([fc, pc])).to_numpy(dtype=float)
+    par = pm.por_linha(e, _params)
+    try:
+        tgl = tg.por_linha(e)
+    except Exception:
+        tgl = {"tgt": [None] * len(e), "tgf": [0] * len(e), "tga": [None] * len(e), "tgp": [0] * len(e)}
+    # Universo PP: papel da linha e menor preço de mercado do grupo na filial (entre as linhas com pesquisa da grade)
+    ppr, ppm = [0] * len(e), [None] * len(e)
+    try:
+        bp = b[com]
+        ppd = up.por_linha(bp, up.ids_da_base(_df), up.nomes_da_base(_df))
+        g = pd.DataFrame({"f": bp["Filial"].astype(str).to_numpy(), "g": np.asarray(ppd["ppg"]), "mk": bp["mk"].to_numpy(float),
+                          "r": bp.index.to_numpy(), "ppr": np.asarray(ppd["ppr"])})
+        menor = g[g["g"] >= 0].groupby(["f", "g"])["mk"].min()
+        g = g.set_index("r")
+        for n, r in enumerate(e.index):
+            if r in g.index and int(g.at[r, "ppr"]) > 0:
+                ppr[n] = int(g.at[r, "ppr"])
+                ppm[n] = round(float(menor.get((g.at[r, "f"], g.at[r, "g"]), np.nan)), 2) if g.at[r, "g"] >= 0 else None
+    except Exception:
+        pass
+    piso = (_time or {}).get("piso") or {}
+    pc_ = [float((piso.get(str(x)) or {}).get("cesta", -15)) for x in e["Estado"].astype(str)]
+    dados = {"rnd": str((_time or {}).get("rnd") or "8"), "i": e.index.astype(int).tolist(),
+             "pmax": r2(pmax), "trava": r2(trava), "pc": pc_, "cp": par["cp"], "dla": par["dla"], "dlb": par["dlb"],
+             "tgt": tgl["tgt"], "tgf": tgl["tgf"], "tgp": tgl.get("tgp", [0] * len(e)), "tga": tgl.get("tga", [None] * len(e)),
+             "ppr": ppr, "ppm": ppm, "amk": r2(e["amk"]) if "amk" in e else [None] * len(e)}
+    return _gz(dados)
