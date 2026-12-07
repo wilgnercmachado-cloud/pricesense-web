@@ -543,7 +543,10 @@ const d = window.parent.document, w = window.parent;
         d.documentElement.classList.toggle('ps-rail', novo); b.title = novo ? 'Expandir o menu' : 'Encolher o menu (só ícones)'; };
       cab.appendChild(b); }
     const bt = d.getElementById('ps-rail-bt'); if (bt) bt.title = on ? 'Expandir o menu' : 'Encolher o menu (só ícones)';
-    d.querySelectorAll('a[data-testid="stSidebarNavLink"]').forEach(a => { if (!a.title) a.title = (a.innerText || '').trim(); });
+    /* dica ao passar o mouse = nome da página (sem o nome do ícone, que também é texto); refeita sempre que o link muda */
+    d.querySelectorAll('a[data-testid="stSidebarNavLink"]').forEach(a => { let t = a.textContent || '';
+      a.querySelectorAll('[data-testid="stIconMaterial"], .ps-av').forEach(i => { t = t.replace(i.textContent || '', ''); });
+      t = t.replace(/\\s+/g, ' ').trim(); if (t && a.title !== t) a.title = t; });
     /* Meu perfil: a foto do usuário num círculo no lugar do ícone (sem foto, as iniciais); com o menu encolhido fica só ela */
     const dados = d.getElementById('ps-conta-dados'), perfil = d.querySelector('a[data-testid="stSidebarNavLink"][href$="/perfil"]');
     if (dados && perfil) {

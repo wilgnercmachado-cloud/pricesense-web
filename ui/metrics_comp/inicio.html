@@ -240,7 +240,10 @@ function atalhos(){
     : '<div class="vazio">Nenhum relatório publicado ainda.</div>';
 }
 function tudo(){ seletor(); kpis(); grafico(); estados(); agir(); ajustar(); }
-function ajustar(){ requestAnimationFrame(() => ST.altura(document.documentElement.scrollHeight + 4)); }
+/* altura = conteúdo de verdade (#raiz). Medir a página inteira fazia o quadro crescer sem parar: cada nova altura
+   disparava um resize, que media a página (já do tamanho do quadro) e somava mais 4 px, deixando um vazio sem fim */
+let ALT_ENV = 0;
+function ajustar(){ requestAnimationFrame(() => { const h = Math.ceil($('raiz').getBoundingClientRect().height) + 4; if (Math.abs(h - ALT_ENV) > 1) { ALT_ENV = h; ST.altura(h); } }); }
 
 let CHAVE = null;
 function desenhar(msg){

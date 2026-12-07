@@ -76,8 +76,14 @@ pagina_login = st.Page(login.render, title="Entrar", icon=":material/login:", ur
 ROTAS_INTERNAS = ("inicio", "preco-bot", "pricing-promo", "pesquisa-de-mercado", "pricing-regular", "revisao-de-margem",
                   "relatorios", "publicar", "perfil", "admin", "sair")
 
+def _depois_de_sair() -> None:
+    """Endereço /sair sem ninguém logado: troca para /entrar. Antes o endereço ficava /sair e, ao entrar de novo,
+    a página Sair rodava e desconectava na hora."""
+    st.switch_page(pagina_login)
+
+
 if not st.session_state.logado:
-    st.navigation([pagina_login] + [st.Page(login.render, title="Entrar", url_path=r) for r in ROTAS_INTERNAS],
+    st.navigation([pagina_login] + [st.Page(_depois_de_sair if r == "sair" else login.render, title="Entrar", url_path=r) for r in ROTAS_INTERNAS],
                   position="hidden").run()
     st.stop()
 
