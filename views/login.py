@@ -184,8 +184,8 @@ def _form_entrar() -> None:
         st.html(f"<div class='ps-login-ola'><div class='ps-login-av'>{av}</div>"
                 f"<h2>{_saudacao()}, {ui.esc(nome)}</h2><p class='sub'>Que bom te ver de novo. Digite a sua senha para continuar.</p></div>")
     else:
-        st.html(f"<div class='ps-login-ola'><div class='ps-login-av marca'>{ui.marca_html()}</div><h2>{_saudacao()}</h2>"
-                "<p class='sub'>Entre com o usuário e a senha cadastrados.</p></div>")
+        st.html(f"<div class='ps-login-ola'>{ui.RAPOSA_LOGIN}<h2>{_saudacao()}</h2>"
+                "<p class='sub'>Entre com o usuário e a senha cadastrados.</p></div>", unsafe_allow_javascript=True)
     with st.form("form_login", border=False):
         usuario = st.text_input("Usuário", value=(lemb or {}).get("usuario", ""), autocomplete="username")
         senha = st.text_input("Senha", type="password", autocomplete="current-password")

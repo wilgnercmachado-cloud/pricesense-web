@@ -60,6 +60,27 @@ for _t in TOKENS.values():
 MODOS = ["Light", "Dark", "Optimus"]          # sol, lua e estrela (o botão do topo passa de um para o outro)
 
 
+# Raposa do carregamento (07/12/2026): respira devagar e pisca; o anel gira em volta (CSS em _css_base)
+_RAPOSA_CARGA_SVG = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><style>"
+    ".r{transform-origin:32px 32px;animation:r 2.8s ease-in-out infinite}"
+    "@keyframes r{0%,100%{transform:scale(.92)}50%{transform:scale(1.03)}}"
+    ".o{transform-box:fill-box;transform-origin:center;animation:o 4.6s ease-in-out infinite}"
+    "@keyframes o{0%,88%,100%{transform:scaleY(1)}92%{transform:scaleY(.1)}96%{transform:scaleY(1)}}"
+    "</style><g class='r'>"
+    "<path d='M12 22 L12 4 L28 19 Z' fill='#2D4BFF'/><path d='M52 22 L52 4 L36 19 Z' fill='#2D4BFF'/>"
+    "<path d='M15 17 L15 10 L22 17 Z M49 17 L49 10 L42 17 Z' fill='#0B1A4A'/>"
+    "<path d='M9 22 a4 4 0 0 1 4 -4 H51 a4 4 0 0 1 4 4 V35 L34.7 57.2 a3.7 3.7 0 0 1 -5.4 0 L9 35 Z' fill='#2D4BFF'/>"
+    "<path d='M14 35 C21 35 27 38.5 32 45 C37 38.5 43 35 50 35 L34.7 52 a3.7 3.7 0 0 1 -5.4 0 Z' fill='#fff'/>"
+    "<path class='o' d='M18.5 30.5 L27 28 L25.5 32.6 Z'/><path class='o' d='M45.5 30.5 L37 28 L38.5 32.6 Z'/>"
+    "<circle cx='32' cy='50' r='3.8' fill='#0B1A4A'/><circle cx='32' cy='50' r='1.5' fill='#fff'/></g></svg>")
+_RAPOSA_CARGA_SVG = _RAPOSA_CARGA_SVG.replace("class='o' d", "class='o' fill='#0B1A4A' d")
+
+
+def _raposa_carga_uri() -> str:
+    import base64
+    return "data:image/svg+xml;base64," + base64.b64encode(_RAPOSA_CARGA_SVG.encode()).decode()
+
+
 def modo() -> str:
     m = st.session_state.get("tema")
     if m in ("Quantum", "Prisma"):           # nomes antigos: Quantum virou o escuro; Prisma deu lugar ao Optimus
@@ -838,29 +859,30 @@ body.ps-selo-oculto .st-key-reg_topo [data-testid="stHtml"]:has(.ps-atualizado) 
           mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
   animation: ps-gira-anel .8s linear infinite; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ps-primary) 55%, transparent));
 }}
-/* execução que passa de ~0,7 s (troca de página, leitura de base): anel duplo no centro da tela */
+/* execução que passa de ~0,7 s (troca de página, leitura de base, atualização da página): a raposa do PriceSense no
+   centro da tela, respirando e piscando, num disco de vidro com o anel de carregamento girando em volta */
 .stApp[data-test-script-state="running"]::before, .stApp[data-test-script-state="running"]::after {{
   content: ""; position: fixed; left: 50%; top: 50%; translate: -50% -50%; z-index: 1000050; pointer-events: none; border-radius: 50%;
   opacity: 0; animation: ps-aparece .35s cubic-bezier(.2,.8,.2,1) .7s forwards;
 }}
 .stApp[data-test-script-state="running"]::before {{
-  width: 76px; height: 76px;
-  background: conic-gradient(from 0deg, transparent 0 20%, var(--ps-primary) 55%, var(--ps-up) 80%, #7A3FD1 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
-          mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--ps-primary) 60%, transparent));
+  width: 104px; height: 104px;
+  background: conic-gradient(from 0deg, transparent 0 18%, var(--ps-primary) 55%, var(--ps-up) 80%, #7A3FD1 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ps-primary) 60%, transparent));
 }}
 .stApp[data-test-script-state="running"]::after {{
-  width: 50px; height: 50px; border: 2px dashed color-mix(in srgb, var(--ps-up) 70%, transparent);
-  background: radial-gradient(circle, var(--ps-primary) 0 5px, color-mix(in srgb, var(--ps-primary) 25%, transparent) 6px 9px, transparent 10px),
-              color-mix(in srgb, var(--ps-surface-solid) 70%, transparent);
-  box-shadow: 0 0 0 14px color-mix(in srgb, var(--ps-surface-solid) 55%, transparent), 0 18px 50px -18px rgba(15,23,42,.5);
-  backdrop-filter: blur(6px);
+  width: 84px; height: 84px;
+  background: url("{_raposa_carga_uri()}") center / 54px 54px no-repeat, color-mix(in srgb, var(--ps-surface-solid) 78%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ps-primary) 18%, transparent), 0 18px 50px -18px rgba(15,23,42,.5);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }}
-.stApp[data-test-script-state="running"]::before {{ animation: ps-aparece .35s cubic-bezier(.2,.8,.2,1) .7s forwards, ps-gira-anel-c 1s linear infinite; }}
-.stApp[data-test-script-state="running"]::after {{ animation: ps-aparece .35s cubic-bezier(.2,.8,.2,1) .7s forwards, ps-gira-volta-c 2.6s linear infinite; }}
+.stApp[data-test-script-state="running"]::before {{ animation: ps-aparece .35s cubic-bezier(.2,.8,.2,1) .7s forwards, ps-gira-anel-c 1.1s linear infinite; }}
+.stApp[data-test-script-state="running"]::after {{ animation: ps-aparece .35s cubic-bezier(.2,.8,.2,1) .7s forwards, ps-respira-luz 2.8s ease-in-out infinite; }}
 @keyframes ps-gira-anel-c {{ from {{ rotate: 0deg; }} to {{ rotate: 360deg; }} }}
-@keyframes ps-gira-volta-c {{ from {{ rotate: 0deg; }} to {{ rotate: -360deg; }} }}
+@keyframes ps-respira-luz {{ 0%, 100% {{ box-shadow: 0 0 0 1px color-mix(in srgb, var(--ps-primary) 18%, transparent), 0 0 18px -6px var(--ps-primary), 0 18px 50px -18px rgba(15,23,42,.5); }}
+  50% {{ box-shadow: 0 0 0 1px color-mix(in srgb, var(--ps-primary) 30%, transparent), 0 0 34px 2px color-mix(in srgb, var(--ps-primary) 45%, transparent), 0 18px 50px -18px rgba(15,23,42,.5); }} }}
 
 /* ---------- toques modernos e leves ---------- */
 [data-testid="stMainBlockContainer"] > div {{ animation: ps-entra .35s ease-out; }}
@@ -1156,6 +1178,26 @@ header[data-testid="stHeader"] {{
 .ps-login-ola .sub {{ margin: 0; color: var(--ps-muted); font-size: .9rem; }}
 .ps-login-av {{ width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 1.5rem var(--ps-font);
   background: linear-gradient(135deg, var(--ps-primary), #7A3FD1); animation: ps-aura-g 3s ease-in-out infinite; }}
+/* login (07/12/2026): a raposa olha para o usuário (segue o mouse e o campo em que ele digita), sorri, pisca e respira;
+   na senha ela fecha os olhos. Em volta, um anel de luz girando devagar */
+.ps-raposa {{ position: relative; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; isolation: isolate;
+  background: radial-gradient(circle at 50% 35%, var(--ps-surface-solid), color-mix(in srgb, var(--ps-primary) 8%, var(--ps-surface-solid)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ps-primary) 20%, transparent), 0 22px 50px -24px color-mix(in srgb, var(--ps-primary) 70%, transparent); }}
+.ps-raposa::before {{ content: ""; position: absolute; inset: -5px; border-radius: 50%; z-index: -1;
+  background: conic-gradient(from 0deg, transparent 0 55%, var(--ps-primary) 75%, var(--ps-up) 88%, transparent 98%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: ps-gira 5s linear infinite; }}
+.ps-raposa::after {{ content: ""; position: absolute; inset: 10px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ps-primary) 22%, transparent), transparent 70%); animation: ps-raposa-luz 3.2s ease-in-out infinite; }}
+.ps-raposa svg {{ width: 78px; height: 78px; overflow: visible; animation: ps-raposa-resp 3.2s ease-in-out infinite; }}
+.ps-raposa .cab {{ transform-origin: 32px 40px; transition: transform .35s cubic-bezier(.2,.8,.2,1); }}
+.ps-raposa .pup {{ transition: transform .18s ease-out; }}
+.ps-raposa .olho {{ transform-box: fill-box; transform-origin: center; animation: ps-raposa-pisca 5.2s ease-in-out infinite; transition: transform .2s; }}
+.ps-raposa.fecha .olho {{ animation: none; transform: scaleY(.1); }}
+@keyframes ps-raposa-resp {{ 0%, 100% {{ transform: translateY(1px) scale(.97); }} 50% {{ transform: translateY(-1px) scale(1.02); }} }}
+@keyframes ps-raposa-pisca {{ 0%, 90%, 100% {{ transform: scaleY(1); }} 93% {{ transform: scaleY(.1); }} 96% {{ transform: scaleY(1); }} }}
+@keyframes ps-raposa-luz {{ 0%, 100% {{ opacity: .45; }} 50% {{ opacity: 1; }} }}
 .ps-login-av.marca {{ background: var(--ps-surface-solid); }} .ps-login-av.marca img {{ width: 40px; height: 40px; }} .ps-login-av.marca span {{ display: none; }}
 .ps-login-av img {{ width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }}
 @keyframes ps-aura-g {{ 0%, 100% {{ box-shadow: 0 0 0 3px var(--ps-surface-solid), 0 0 0 5px var(--ps-primary), 0 0 18px 2px color-mix(in srgb, var(--ps-primary) 45%, transparent); }}

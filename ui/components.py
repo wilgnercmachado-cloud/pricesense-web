@@ -70,6 +70,31 @@ def tamanho_legivel(n: int | None) -> str:
     return f"{max(1, round(n / 1024))} KB"
 
 
+RAPOSA_LOGIN = """<div class='ps-raposa' aria-hidden='true'></div>
+<script>(() => {
+  /* a raposa do login olha para o usuário: segue o mouse; ao digitar o usuário, olha para o texto; na senha, fecha os olhos */
+  /* o st.html limpa SVG do HTML: o desenho entra pelo script, em toda raposa ainda vazia (o sinal de menor vai
+     escapado, porque o filtro do Streamlit apaga o script inteiro se encontrar uma tag dentro dele) */
+  const SVG = "\\x3csvg viewBox='0 0 64 64'>\\x3cg class='cab'>\\x3cpath d='M12 22 L12 4 L28 19 Z' fill='#2D4BFF'/>\\x3cpath d='M52 22 L52 4 L36 19 Z' fill='#2D4BFF'/>\\x3cpath d='M15 17 L15 10 L22 17 Z M49 17 L49 10 L42 17 Z' fill='#0B1A4A'/>\\x3cpath d='M9 22 a4 4 0 0 1 4 -4 H51 a4 4 0 0 1 4 4 V35 L34.7 57.2 a3.7 3.7 0 0 1 -5.4 0 L9 35 Z' fill='#2D4BFF'/>\\x3cpath d='M14 35 C21 35 27 38.5 32 45 C37 38.5 43 35 50 35 L34.7 52 a3.7 3.7 0 0 1 -5.4 0 Z' fill='#fff'/>\\x3cellipse cx='16.5' cy='37.5' rx='3.2' ry='2' fill='#FF8FB1' opacity='.55'/>\\x3cellipse cx='47.5' cy='37.5' rx='3.2' ry='2' fill='#FF8FB1' opacity='.55'/>\\x3cg class='olho'>\\x3cellipse cx='23' cy='29.5' rx='4.6' ry='5' fill='#fff'/>\\x3cg class='pup'>\\x3ccircle cx='23.3' cy='30' r='2.5' fill='#0B1A4A'/>\\x3ccircle cx='24.3' cy='28.9' r='.8' fill='#fff'/>\\x3c/g>\\x3c/g>\\x3cg class='olho'>\\x3cellipse cx='41' cy='29.5' rx='4.6' ry='5' fill='#fff'/>\\x3cg class='pup'>\\x3ccircle cx='40.7' cy='30' r='2.5' fill='#0B1A4A'/>\\x3ccircle cx='41.7' cy='28.9' r='.8' fill='#fff'/>\\x3c/g>\\x3c/g>\\x3ccircle cx='32' cy='45.6' r='3.3' fill='#0B1A4A'/>\\x3ccircle cx='32' cy='45.6' r='1.2' fill='#fff'/>\\x3cpath d='M32 48.9 q-1.6 2.6 -4.2 1.4 M32 48.9 q1.6 2.6 4.2 1.4' fill='none' stroke='#0B1A4A' stroke-width='1.3' stroke-linecap='round'/>\\x3c/g>\\x3c/svg>";
+  const encher = () => document.querySelectorAll('.ps-raposa:empty').forEach(el => { el.innerHTML = SVG; });
+  encher();
+  if (window.__psRaposa) return; window.__psRaposa = true; setInterval(encher, 400);
+  let campo = null;
+  const olhar = (x, y) => { const r = document.querySelector('.ps-raposa svg'); if (!r) return;
+    const b = r.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height * .47;
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
+    r.querySelectorAll('.pup').forEach(p => { p.style.transform = `translate(${(dx / d * 1.7 * k).toFixed(2)}px, ${(dy / d * 1.6 * k).toFixed(2)}px)`; });
+    const cab = r.querySelector('.cab'); if (cab) cab.style.transform = `rotate(${Math.max(-6, Math.min(6, dx / 45)).toFixed(1)}deg)`; };
+  const noCampo = t => { const b = t.getBoundingClientRect(); olhar(b.left + Math.min(b.width - 10, 18 + t.value.length * 8), b.top + b.height / 2); };
+  document.addEventListener('mousemove', e => { if (!campo) olhar(e.clientX, e.clientY); }, { passive: true });
+  document.addEventListener('focusin', e => { const t = e.target, r = document.querySelector('.ps-raposa');
+    if (!r || !(t instanceof HTMLInputElement)) return; r.classList.toggle('fecha', t.type === 'password');
+    campo = t.type === 'password' ? null : t; if (campo) noCampo(campo); });
+  document.addEventListener('input', e => { if (campo && e.target === campo) noCampo(campo); }, true);
+  document.addEventListener('focusout', () => { const r = document.querySelector('.ps-raposa'); if (r) r.classList.remove('fecha'); campo = null; });
+})();</script>"""
+
+
 def marca_html() -> str:
     svg = (ASSETS / f"marca_{'dark' if theme.escuro() else 'light'}.svg").read_bytes()
     return f"<img alt='' src='data:image/svg+xml;base64,{base64.b64encode(svg).decode()}'><span>PriceSense</span>"
