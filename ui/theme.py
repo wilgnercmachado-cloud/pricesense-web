@@ -466,7 +466,12 @@ html.ps-rail .st-key-ps_sino [data-testid="stPopoverButton"] [data-testid="stMar
 header[data-testid="stHeader"] { background: transparent !important; border: 0 !important; box-shadow: none !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
 header[data-testid="stHeader"]::after, header[data-testid="stHeader"]::before { display: none !important; }
-header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointer-events: auto; }
+/* o cabeçalho é transparente e fica por cima do topo das telas: nada nele recebe clique (no Streamlit Cloud a barra de
+   ferramentas dele liga o clique de novo e "comia" a parte de cima dos botões das telas, como Filtros e Optimus).
+   Só o botão de abrir o menu, quando aparece, continua clicável. */
+header[data-testid="stHeader"], header[data-testid="stHeader"] * { pointer-events: none !important; }
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"], header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] *,
+header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"] button { pointer-events: auto !important; }
 [data-testid="stMainBlockContainer"] { padding-top: .75rem; }
 /* blocos que só carregam botões fixos (tema, aviso, sino, filtros): não ocupam lugar nem somam espaço no topo */
 [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(.st-key-ps_tema),
