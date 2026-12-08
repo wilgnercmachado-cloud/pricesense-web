@@ -30,12 +30,12 @@ def _tokens() -> str:
 def _versao() -> tuple[str, dict | None]:
     """Versão do painel sem ler a base: relatório + regras + envios da 1067 (consultas leves)."""
     from views import regular
-    from core import pesquisa_1067 as p67
+    from core import pesquisa_1067 as p67, pdv_1082 as p82
     rel = regular._relatorio_padrao()
     if rel is None:
         return "", None
     _, pf_meta = pf.carregar()
-    return f"{rel.get('id')}:{rel.get('atualizado_em')}:{pf_meta.get('atualizado_em')}:{pf_meta.get('linhas')}:{p67._lista()}", rel
+    return f"{rel.get('id')}:{rel.get('atualizado_em')}:{pf_meta.get('atualizado_em')}:{pf_meta.get('linhas')}:{p67._lista()}:{p82._lista()}", rel
 
 
 def render() -> None:

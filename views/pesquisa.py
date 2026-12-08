@@ -82,7 +82,7 @@ def render() -> None:
                         "d.body.click();},150)</script>", height=0, width=0)
     versao = f"{rel.get('id')}:{rel.get('atualizado_em')}"
     from core import concorrencia as cc
-    versao = f"{versao}|{cc.versao(cc.configuracao())}|{str((meta.get('p1067') or {}).get('em'))}"     # lojas ligadas e 1067 mudam a grade
+    versao = f"{versao}|{cc.versao(cc.configuracao())}|{str((meta.get('p1067') or {}).get('em'))}|{str((meta.get('p1082') or {}).get('em'))}"     # lojas ligadas e 1067 mudam a grade
     with st.spinner("Montando a grade de mercado"):
         dados, info = mc.pacote_mercado_v3(versao, tuple(f["ufs"]), tuple(sorted(f["comp"])), tuple(sorted(f["deps"])),
                                            tuple(sorted(f["cats"])), tuple(sorted(f["fils"])), bool(f["cesta"]), df, meta)

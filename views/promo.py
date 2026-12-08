@@ -189,8 +189,8 @@ def _payload(df: pd.DataFrame) -> tuple[str, str]:
     try:
         from views import regular
         r = regular._relatorio_padrao()
-        from core import pesquisa_1067 as p67
-        rel_versao = (f"{r.get('id')}:{r.get('atualizado_em')}:{((p67.carregar(str(r.get('id')) + ':' + str(r.get('atualizado_em'))) or {}).get('meta') or {}).get('em')}") if r else ""
+        from core import pesquisa_1067 as p67, pdv_1082 as p82
+        rel_versao = (f"{r.get('id')}:{r.get('atualizado_em')}:{((p67.carregar(str(r.get('id')) + ':' + str(r.get('atualizado_em'))) or {}).get('meta') or {}).get('em')}:{p82._lista()}") if r else ""
     except Exception:
         pass
     ref = {}

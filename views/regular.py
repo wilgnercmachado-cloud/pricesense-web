@@ -158,14 +158,27 @@ def base_atual() -> tuple[pd.DataFrame, dict, dict] | None:
     df, meta = _base_publicada(rel["arquivo_path"], int(rel.get("partes") or 1), str(rel.get("atualizado_em")), gr.VERSAO)
     base_id = f"{rel.get('id')}:{rel.get('atualizado_em')}"
     pacote = p67.carregar(base_id)
-    from core import concorrencia as cc
+    from core import concorrencia as cc, pdv_1082 as p82
+    pdv = p82.carregar(base_id)                           # preço, custo, tipo e data fim do PDV atualizados (1082)
+    em82 = str(pdv["meta"]["em"]) if pdv else ""
+    if pdv:
+        df, trocadas = _com_1082(base_id, em82, df, pdv)
     cfg = cc.configuracao()
-    if meta.get("coletas") and (pacote or not cfg.empty):
-        df, meta = _ajustada(base_id, str(pacote["meta"]["em"]) if pacote else "", cc.versao(cfg), gr.VERSAO, df, meta, pacote, cfg)
+    if meta.get("coletas") and (pacote or pdv or not cfg.empty):
+        df, meta = _ajustada(base_id, str(pacote["meta"]["em"]) if pacote else "", cc.versao(cfg), f"{gr.VERSAO}|{em82}", df, meta, pacote, cfg)
     elif meta.get("hist"):
         h = meta["hist"]
         meta = dict(meta, pares_historico=(np.asarray(h.get("fil_conc_f", [])), np.asarray(h.get("fil_conc_k", []))))
+    if pdv:
+        meta = dict(meta, p1082={**pdv["meta"], "na_base": trocadas})
     return df, meta, rel
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _com_1082(base_id: str, em_1082: str, _df: pd.DataFrame, _pacote: dict) -> tuple[pd.DataFrame, int]:
+    """Base do HTML com o PDV da 1082 nas lojas enviadas (cópia; o HTML em cache não muda)."""
+    from core import pdv_1082 as p82
+    return p82.aplicar(_df, _pacote, gr._BLOQUEIO)
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -296,6 +309,39 @@ def _pesquisa_1067(rel: dict, meta: dict) -> None:
             p67.remover(eu); st.rerun()
 
 
+def _pdv_1082(rel: dict, meta: dict, df: pd.DataFrame | None) -> None:
+    """Upload da 1082: preço de PDV atualizado. Nas lojas enviadas substitui preço, custo, tipo de preço e data fim do HTML."""
+    from core import pdv_1082 as p82
+    base_id = f"{rel.get('id')}:{rel.get('atualizado_em')}"
+    atual = meta.get("p1082")
+    eu = st.session_state.get("usuario_login", "")
+    with st.container():
+        st.caption("Nas filiais e produtos enviados, a 1082 substitui o preço de varejo e de atacado, o custo, o tipo de preço do PDV "
+                   "e a data fim que vieram no HTML. Cada usuário envia a sua; na mesma filial + produto vale o envio mais recente. "
+                   "Com HTML novo, os envios são descartados.")
+        if atual:
+            st.caption(f"Na base agora: {ui.numero(atual['na_base'])} itens com o PDV da 1082, de {atual['filiais']} filiais.")
+            for e in atual.get("envios", []):
+                st.caption(f"• {e['usuario']}: {ui.numero(e['linhas'])} itens de {e['filiais']} filiais, em {str(e['em'])[:16].replace('T', ' ')}")
+        st.caption("Colunas obrigatórias: " + ", ".join(p82.OBRIGATORIAS.values()) + ". Aceita CSV, XLSX ou ZIP (também ZIP dentro de ZIP).")
+        arqs = st.file_uploader("1082", type=["csv", "txt", "xlsx", "xls", "zip"], accept_multiple_files=True, key="reg_1082", label_visibility="collapsed")
+        c1, c2 = st.columns(2)
+        if c1.button("Atualizar o PDV", type="primary", width="stretch", icon=":material/price_change:", disabled=not arqs, key="reg_1082_ok"):
+            try:
+                with st.spinner("Lendo a 1082 e atualizando o PDV"):
+                    lido = p82.ler(arqs, p82.pares_da_base(df) if df is not None else None)
+                    m = p82.salvar(lido, base_id, eu)
+                st.toast(f"PDV atualizado: {ui.numero(m['linhas'])} itens de {m['filiais']} filiais.", icon=":material/check_circle:")
+                st.rerun()
+            except p82.Erro1082 as exc:
+                st.error(str(exc), icon=":material/error:")
+            except Exception as exc:
+                st.error(f"Não foi possível gravar a 1082: {exc}", icon=":material/error:")
+        meu = any(e.get("usuario") == eu for e in (atual or {}).get("envios", []))
+        if meu and c2.button("Remover a minha 1082", width="stretch", icon=":material/delete:", key="reg_1082_rm"):
+            p82.remover(eu); st.rerun()
+
+
 def _pedir_aprovacao(tipo: str, arquivo, validar) -> None:
     """Usuário sem perfil de administrador: confere o arquivo e manda para a fila de aprovação."""
     from core import aprovacoes as ap
@@ -325,6 +371,9 @@ def _data_base(rel: dict, meta: dict) -> str:
     p1067 = meta.get("p1067")
     if p1067:
         txt += f" + 1067 de {ui.data_hora(p1067.get('em'))[:10]}"
+    p1082 = meta.get("p1082")
+    if p1082:
+        txt += f" + 1082 de {ui.data_hora(p1082.get('em'))[:10]}"
     return txt
 
 
@@ -967,6 +1016,7 @@ def render() -> None:
     if fonte is None:
         return
     df_all, meta, rel = fonte
+    df_total = df_all                                     # base inteira (a 1082 guarda as lojas de todos os estados do HTML)
     df_base = df_all                                       # base inteira (para encerrar os blocks pela regra)
     permitidos = auth.estados_permitidos()
     if permitidos is not None:
@@ -994,7 +1044,7 @@ def render() -> None:
                 # Regra de Negócio, arredondamento e piso, Concorrência, Universo PP e os uploads de regras foram para a
                 # Administração (02/12/2026); na mesa ficam só os filtros e a pesquisa 1067 do dia
                 if modo == "pricing":
-                    a_fil, a_up = st.tabs(["Filtros", "Pesquisa 1067"])
+                    a_fil, a_up, a_pdv = st.tabs(["Filtros", "Pesquisa 1067", "PDV 1082"])
                 else:
                     a_fil, a_up = st.tabs(["Filtros", "Preço target"])
                 with a_fil:
@@ -1004,6 +1054,8 @@ def render() -> None:
                     with a_up:
                         _pesquisa_1067(rel, meta)
                         st.caption("Regra de Negócio, arredondamento, piso, concorrência, Universo PP e os demais uploads ficam na Administração.")
+                    with a_pdv:
+                        _pdv_1082(rel, meta, df_total)
                 else:
                     formato = "mercado"
                     with a_up:
@@ -1015,7 +1067,8 @@ def render() -> None:
             + (f"Data fim (DTFIM) em {ui.numero(dtfim)} itens." if dtfim else "DTFIM vazia nesta base.")
             + (f" Preço vencedor: nos últimos 3 dias de pesquisa do arquivo (coletas de {meta['recorte'][0]} a {meta['recorte'][-1]}), a coleta mais recente de cada concorrente associado; "
                "se nesse dia ela for encarte, mídia, validade ou outro tipo fora de regular, promoção e ponto extra, o concorrente sai. Lojas ligadas e indexadas: Administração > Concorrência." if meta.get("recorte") else "")
-            + (f" Pesquisa 1067 somada: {', '.join(d[:5] for d in meta['p1067']['dias'])}." if meta.get("p1067") else ""))
+            + (f" Pesquisa 1067 somada: {', '.join(d[:5] for d in meta['p1067']['dias'])}." if meta.get("p1067") else "")
+            + (f" PDV da 1082 em {ui.numero(meta['p1082']['na_base'])} itens." if meta.get("p1082") else ""))
 
     props = pp.carregar()
     from core import trava as tv, parametros as pm
@@ -1028,7 +1081,7 @@ def render() -> None:
         pass
     pp_cfg = up.configuracoes()
     _, pf_meta = pf.carregar()
-    versao = "|".join([str(rel.get("id")), str(rel.get("atualizado_em")), gr.VERSAO, str((meta.get("p1067") or {}).get("em")), _versao_conc(), str(pf_meta.get("atualizado_em")), str(pf_meta.get("linhas")),
+    versao = "|".join([str(rel.get("id")), str(rel.get("atualizado_em")), gr.VERSAO, str((meta.get("p1067") or {}).get("em")), str((meta.get("p1082") or {}).get("em")), _versao_conc(), str(pf_meta.get("atualizado_em")), str(pf_meta.get("linhas")),
                        str(len(props)), str(float(props["proporcao"].sum()) if len(props) else 0),
                        str(len(travas)), str(float(travas["margem_min"].sum()) if len(travas) else 0), str(travas["atualizado_em"].max() if len(travas) else ""),
                        st.session_state.get("usuario_login", ""), str(params.drop(columns=["atualizado_em", "atualizado_por"]).to_dict("records")) if len(params) else "",
