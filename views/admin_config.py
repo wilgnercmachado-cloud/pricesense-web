@@ -416,6 +416,39 @@ def regra() -> None:
     if b is None:
         return
     rg._formacao(b[0])
+    _delta_pdv(b[0], auth.eh_admin())
+
+
+def _delta_pdv(df: pd.DataFrame, admin: bool) -> None:
+    """Delta do PDV por estado (08/12/2026): quanto o novo preço pode subir ou descer em relação ao PDV atual.
+    Fora da faixa, a mesa tenta o concorrente secundário, depois a moda e, por último, o preço objetivo."""
+    from core import config_time as ct
+    cfg = ct.carregar()
+    st.markdown("**Delta do PDV** <span style='color:var(--ps-muted);font-size:.8rem'>quanto o novo preço pode mudar sobre o PDV atual</span>",
+                unsafe_allow_html=True)
+    st.caption("Vale para o preço final da regra de mercado (já com máxima, mínima e arredondamento). Se a mudança passar da faixa, "
+               "a mesa refaz a regra sobre o concorrente secundário; se ainda passar, sobre a moda; se ainda passar, usa o preço objetivo. "
+               "Target e Universo PP não passam por essa regra." + ("" if admin else " Só administrador altera."))
+    ufs = sorted(df["Estado"].astype(str).unique())
+    pad = ct.DELTA_PDV_PADRAO
+    tab = pd.DataFrame([{"Estado": u, "Pode subir até (+%)": float(cfg.get("dpdv", {}).get(u, {}).get("sobe", pad["sobe"])),
+                         "Pode descer até (−%)": float(cfg.get("dpdv", {}).get(u, {}).get("desce", pad["desce"]))} for u in ufs])
+    ed = st.data_editor(tab, key="dpdv_ed", hide_index=True, width="stretch", disabled=["Estado"] if admin else True,
+                        column_config={"Pode subir até (+%)": st.column_config.NumberColumn(format="%.1f", min_value=0.5, max_value=500.0, step=0.5),
+                                       "Pode descer até (−%)": st.column_config.NumberColumn(format="%.1f", min_value=0.5, max_value=95.0, step=0.5)})
+    if not admin:
+        return
+    d1, d2 = st.columns(2)
+    if d1.button("Voltar ao padrão (+80% / −40%)", key="dpdv_pad", width="stretch", icon=":material/undo:"):
+        ct.salvar_delta_pdv({}, st.session_state.get("usuario_login", ""))
+        st.session_state.pop("dpdv_ed", None)
+        st.toast("Delta do PDV voltou ao padrão.", icon=":material/undo:")
+        st.rerun()
+    if d2.button("Salvar delta do PDV", type="primary", key="dpdv_ok", width="stretch", icon=":material/save:"):
+        dados = {str(r["Estado"]): {"sobe": float(r["Pode subir até (+%)"]), "desce": float(r["Pode descer até (−%)"])} for _, r in ed.iterrows()}
+        ct.salvar_delta_pdv(dados, st.session_state.get("usuario_login", ""))
+        st.toast("Salvo. A mesa de todos passa a usar o novo delta do PDV.", icon=":material/check_circle:")
+        st.rerun()
 
 
 def universo_pp() -> None:

@@ -1854,6 +1854,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
 
   /* ---------- estado salvo (sessão) e visão do usuário (perfil) ---------- */
   const PISO = {}; D.ufs.forEach((_, u) => PISO[u] = { cesta: -15, sem: 0 });
+  /* delta do PDV (08/12/2026): quanto o novo preço pode subir ou descer sobre o PDV atual, por estado (Administração) */
+  const DPDV = {}; D.ufs.forEach((_, u) => DPDV[u] = { sobe: 0.80, desce: 0.40 });
   const OV = new Map(), OVA = new Map(), ACE = new Map();
   const OPT = new Map();                                     // itens ajustados pelo Optimus: motivo
   const KEY = i => D.filial_cod[D.fi[i]] + '|' + D.produto_cod[D.pi[i]];
@@ -1886,6 +1888,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   if (A.time && !A.historico) {
     if (REGRA_RND[A.time.rnd]) { RND = A.time.rnd; VC = tabelaVC(REGRA_RND[RND]); }
     D.ufs.forEach((u, k) => { const p = (A.time.piso || {})[u]; PISO[k] = p ? { cesta: +p.cesta, sem: +p.sem } : { cesta: -15, sem: 0 }; });
+    D.ufs.forEach((u, k) => { const x = (A.time.dpdv || {})[u]; if (x) DPDV[k] = { sobe: +x.sobe / 100, desce: +x.desce / 100 }; });
   }
   /* grava só o que mudou neste recorte e preserva ajustes de outras filiais/estados já salvos */
   /* grava só o que mudou: salvar(i) para um item; salvar() varre tudo (ações em massa). A escrita no navegador é agrupada. */
@@ -1903,8 +1906,9 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
 
   const REGRAS = [['Mercado − R$ 0,01', 'merc', 'var(--primary)'], null, ['Aplicado máxima (teto)', 'teto', 'var(--down)'],
     ['Aplicado mínima (piso)', 'piso', 'var(--up)'], ['Aplicado objetiva (sem pesquisa)', 'obj', 'var(--amber)'], ['Ajuste manual', 'mao', '#B794FF'], ['Optimus', 'robo', '#7A3FD1'], ['Moda (pesquisa fora do delta)', 'moda', '#B794FF'], ['Preço target vigente', 'tgt', '#0EA5A4'], ['Preço target: programar', 'tgt', '#0EA5A4'],
-    ['Universo PP: Low Price (menor do grupo − 0,01)', 'pp', '#E8590C'], ['Universo PP: moda da filial', 'pp', '#F08C00']];
-  const ORDEM_R = [10, 11, 0, 7, 9, 8, 2, 3, 4, 6, 5];
+    ['Universo PP: Low Price (menor do grupo − 0,01)', 'pp', '#E8590C'], ['Universo PP: moda da filial', 'pp', '#F08C00'],
+    ['Delta do PDV: concorrente secundário', 'merc', '#3B82F6'], ['Delta do PDV: moda', 'moda', '#9B6BFF'], ['Delta do PDV: objetiva', 'obj', '#D97706']];
+  const ORDEM_R = [10, 11, 0, 7, 12, 13, 14, 9, 8, 2, 3, 4, 6, 5];
   const FORMATO = A.formato === 'curva' ? 'curva' : 'mercado';               // formato do usuário: Mercado − 0,01 ou Curva de venda
   const PCT = i => FORMATO === 'curva' && D.cp && D.cp[i] != null ? D.cp[i] : null;   // % da curva da linha (sem parâmetro: mercado − 0,01)
   const DLA = i => (D.dla && D.dla[i] != null ? D.dla[i] : 25) / 100, DLB = i => (D.dlb && D.dlb[i] != null ? D.dlb[i] : 15) / 100;
@@ -1950,6 +1954,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const FONTE_MODA = ['sem moda consistente (nenhum preço repetido em 3 dias ou mais)', 'moda do concorrente vencedor', 'maior moda da filial: o vencedor não tem pesquisa consistente', 'moda de maior frequência do relatório'];
   const modaDe_ = i => D.mcs && D.mcs.length ? `${curto(D.mcs[D.mci[i]] || '')}${D.mfd && D.mfd[i] ? ', ' + D.mfd[i] + ' dias' : ''}` : '';
   const PCTL = new Float64Array(N).fill(NaN), REFL = new Float64Array(N);
+  const DPX = new Uint8Array(N), DPV0 = new Float64Array(N), DPS = new Array(N).fill(null);    // delta do PDV: saiu da faixa, preço que daria e secundário
   /* ---------- precificação online: quem transmite e quem assiste ---------- */
   const TRANSMITIR = A.transmitir || null, ASSISTIR = !!A.assistir && !TRANSMITIR;
   const LNV = new Float64Array(N), LNA = new Float64Array(N), LACE = new Uint8Array(N); let LIVE_META = [];
@@ -1985,8 +1990,28 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     else if (semPesq(i)) { sug = obj; rg = 4; } else if (alvo > mx) { sug = mx; rg = 2; teto = true; } else { sug = alvo; rg = fora ? 7 : 0; }
     const pf = Math.max(Math.min(sug, mx), mn); if (rg !== 4 && sug < mn) rg = 3;
     let nv = (rg === 0 || rg === 7 || rg === 10 || rg === 11) && pf === sug ? (pct != null ? arredMercado(pf, pf, mn) : arredMercado(pf, ref, mn)) : roundVarejo(pf);   // nunca passa do alvo
+    /* DELTA DO PDV: o preço final da regra de mercado não pode subir nem descer além da faixa do estado sobre o PDV atual.
+       Fora dela, refaz a regra sobre o concorrente secundário; ainda fora, sobre a moda; ainda fora, preço objetivo. */
+    DPX[i] = 0;
+    if (!OV.has(i) && !semPesq(i) && ppRg < 0 && (rg === 0 || rg === 7 || rg === 2 || rg === 3) && D.vm[i] > 0) {
+      const fx = DPDV[D.ui[i]] || { sobe: 0.80, desce: 0.40 }, z_ = v => v / D.vm[i] - 1;
+      const fora_ = v => z_(v) > fx.sobe + 1e-9 || z_(v) < -fx.desce - 1e-9;
+      if (fora_(nv)) {
+        DPX[i] = 1; DPV0[i] = nv;
+        const tenta = (r_, ra_) => { const al = pct != null ? r_ * pct / 100 : r_ - CENT; const t_ = al > mx, s_ = t_ ? mx : al, p_ = Math.max(Math.min(s_, mx), mn);
+          const v_ = !t_ && s_ >= mn && p_ === s_ ? (pct != null ? arredMercado(p_, p_, mn) : arredMercado(p_, r_, mn)) : roundVarejo(p_);
+          return { v: v_, teto: t_, ref: r_, refA: ra_ > 0 ? ra_ : r_ }; };
+        let achou = null;
+        const rows_ = HD.get(D.pi[i] * 64 + D.ui[i]) || [], fil_ = new Set(D.fk[D.fi[i]] || []), wk_ = KPOS.has(D.concs[D.ki[i]]) ? KPOS.get(D.concs[D.ki[i]]) : null;
+        const sec_ = secundario(i, wk_, fil_, rows_);
+        if (sec_) { const t = tenta(sec_.v, sec_.a); DPS[i] = sec_; if (!fora_(t.v)) achou = [t, 12]; }
+        if (!achou) { const [mv_, ma_] = modaItem(i); if (mv_ > 0) { const t = tenta(mv_, ma_); if (!fora_(t.v)) achou = [t, 13]; } }
+        if (achou) { const [t, r_] = achou; nv = t.v; ref = t.ref; refA = t.refA; teto = t.teto; rg = r_; }
+        else { nv = roundVarejo(Math.max(Math.min(obj, mx), mn)); rg = 14; teto = false; }
+      }
+    }
     if (OV.has(i)) { nv = OV.get(i); rg = OPT.has(i) ? 6 : 5; }
-    let sa; if (rg === 4 || (OV.has(i) && semPesq(i))) sa = obj * red; else if (teto) sa = mx * red; else sa = refA > 0 ? (pct != null ? refA * pct / 100 : refA - CENT) : nv * red;
+    let sa; if (rg === 4 || rg === 14 || (OV.has(i) && semPesq(i))) sa = obj * red; else if (teto) sa = mx * red; else sa = refA > 0 ? (pct != null ? refA * pct / 100 : refA - CENT) : nv * red;
     const naTrava = trv != null && rg === 3 && !OV.has(i);                 // bateu na trava: atacado sai do varejo com a base de redução
     if (naTrava) sa = nv * red;
     const pa = naTrava ? Math.min(sa, mx * red) : Math.max(Math.min(sa, mx * red), mn);
@@ -2074,7 +2099,9 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     : RG[i] === 2 && D.tgt && D.tgt[i] != null && D.tgf[i] && Math.abs(MX[i] - D.tgt[i]) < 0.005 ? `Teto: preço target ${brl(D.tgt[i])}`
     : RG[i] === 6 ? 'Optimus: ' + (optInfo(i).m || 'ajustado') : RG[i] === 2 ? `Aplicado máxima ${nf1.format(UMAX[i])}%` : RG[i] === 3 ? (D.trava && D.trava[i] != null ? `Trava mínima ${nf1.format(UMIN[i])}%` : D.cesta[i] ? `Aplicado mínima cesta ${nf1.format(UMIN[i])}%` : `Aplicado mínima ${nf1.format(UMIN[i])}%`)
     : RG[i] === 4 ? `Aplicado objetiva ${nf1.format(UOBJ[i])}%` : RG[i] === 7 ? (isNaN(PCTL[i]) ? 'Moda − R$ 0,01 (fora do delta)' : `Moda × ${nf1.format(PCTL[i])}% (fora do delta)`)
-    : RG[i] === 0 && !isNaN(PCTL[i]) ? `Curva ${'ABC'[D.curva[i]] || ''} ${nf1.format(PCTL[i])}% do mercado` : REGRAS[RG[i]][0];
+    : RG[i] === 0 && !isNaN(PCTL[i]) ? `Curva ${'ABC'[D.curva[i]] || ''} ${nf1.format(PCTL[i])}% do mercado`
+    : RG[i] === 12 ? `Delta do PDV: secundário ${DPS[i] ? DPS[i].nome : ''}` : RG[i] === 13 ? 'Delta do PDV: moda' : RG[i] === 14 ? `Delta do PDV: objetiva ${nf1.format(UOBJ[i])}%`
+    : REGRAS[RG[i]][0];
   const tagRegra = i => { const [, n, c] = REGRAS[RG[i]]; return `<span class="tag" style="color:${c}" data-tip="${esc(explicaRegra(i))}">${ic(n, c)}${rotRegra(i)}</span>`; };
   const tagCorte = i => { const t = esc(explicaCorte(i));
     if (!MUD[i] && REAP[i]) return `<span class="tag" style="color:var(--amber)" data-tip="${t}">${ic('cal')}Reaplicar: vigência termina ${D.dfim[i] === HOJE ? 'hoje' : dfTxt(D.dfim[i]).slice(0, 5)}</span>`;
@@ -2134,6 +2161,15 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     if (RG[i] === 3) L.push(semP ? `O preço ficou no mínimo de ${R$(MN[i])} (${origemMin(i)}).`
       : `Acompanhar o mercado daria margem de ${P1(mgMerc)}, abaixo do mínimo, ${origemMin(i)}: o varejo parou em ${R$(MN[i])}${trv ? '; o atacado sai do varejo com a base de redução' : ''}.`);
     if (RG[i] === 4) L.push(`Sem pesquisa: margem objetiva de ${nf1.format(UOBJ[i])}% sobre o custo de ${R$(D.cu[i])}.`);
+    if (RG[i] >= 12 && RG[i] <= 14) { const fx = DPDV[D.ui[i]] || { sobe: 0.8, desce: 0.4 }; const sg = v => (v > 0 ? '+' : '') + P1(v);
+      L.push(`Delta do PDV (${esc(D.ufs[D.ui[i]] || '')}: de −${nf1.format(fx.desce * 100)}% a +${nf1.format(fx.sobe * 100)}% sobre o PDV de ${R$(D.vm[i])}): a regra de mercado daria ${R$(DPV0[i])}, ${sg(DPV0[i] / D.vm[i] - 1)} do PDV, fora da faixa.`);
+      const sec_ = DPS[i];
+      if (RG[i] === 12) L.push(`Refeita sobre o concorrente secundário ${sec_.nome} a ${R$(sec_.v)} (${sec_.tipo.toLowerCase()}, ${sec_.dia}): ${R$(NV[i])}, ${sg(NV[i] / D.vm[i] - 1)} do PDV.`);
+      else {
+        L.push(sec_ ? `O concorrente secundário ${sec_.nome} a ${R$(sec_.v)} também ficaria fora da faixa.` : 'Não há concorrente secundário válido na filial.');
+        if (RG[i] === 13) { const [mv_] = modaItem(i); L.push(`Refeita sobre a moda de ${R$(mv_)}: ${R$(NV[i])}, ${sg(NV[i] / D.vm[i] - 1)} do PDV.`); }
+        else { const [mv_] = modaItem(i); L.push(`${mv_ > 0 ? `A moda de ${R$(mv_)} também ficaria fora da faixa` : 'Sem moda consistente'}: vale o preço objetivo, margem de ${nf1.format(UOBJ[i])}% sobre o custo de ${R$(D.cu[i])}.`); }
+      } }
     if (RG[i] === 5) L.push(`Preço ajustado na mesa${v > 0 ? `; o mercado está em ${R$(v)}` : ''}.`);
     if (RG[i] === 6) { const o = optInfo(i); L.push('', 'DECISÃO DO OPTIMUS');
       if (o.t === 'encarte_ok' && o.enc) {
