@@ -575,13 +575,22 @@ def _formacao(df: pd.DataFrame) -> str:
                 st.caption(f"IP novo: A {va:g}%, B {vb:g}%, C {vc:g}% do preço do concorrente.")
             else:
                 va, vb, vc = float(base["curva_a"]), float(base["curva_b"]), float(base["curva_c"])
-            st.markdown("**Delta seguro** <span style='color:var(--ps-muted);font-size:.8rem'>distância máxima entre a pesquisa e a moda</span>", unsafe_allow_html=True)
+            st.markdown("**Delta seguro** <span style='color:var(--ps-muted);font-size:.8rem'>distância máxima entre a pesquisa e a moda; "
+                        "passou disso, o novo preço sai da moda</span>", unsafe_allow_html=True)
+            ajuda = ("Subindo: a pesquisa está acima da moda (seguir a pesquisa sobe o preço). "
+                     "Descendo: a pesquisa está abaixo da moda (seguir a pesquisa desce o preço).")
+            st.caption("Pesquisa acima do custo")
             d1, d2 = st.columns(2)
-            da = d1.number_input("Acima do custo (±%)", 1.0, 100.0, float(base["delta_acima"]), 0.5, key=f"reg_par_da_{sufixo}",
-                                 help="Quando o preço da pesquisa fica acima do custo: se ele se afastar da moda mais do que isso, o novo preço sai da moda.")
-            db_ = d2.number_input("Abaixo do custo (±%)", 1.0, 100.0, float(base["delta_abaixo"]), 0.5, key=f"reg_par_db_{sufixo}",
-                                  help="Quando a pesquisa levaria o preço para baixo do custo: se ela se afastar da moda mais do que isso, o novo preço sai da moda.")
-            valores = {"formato": formato, "curva_a": va, "curva_b": vb, "curva_c": vc, "delta_acima": da, "delta_abaixo": db_}
+            da = d1.number_input("Subindo (+%)", 1.0, 100.0, float(base["delta_acima"]), 0.5, key=f"reg_par_da_{sufixo}", help=ajuda)
+            dad = d2.number_input("Descendo (−%)", 1.0, 100.0, float(base.get("delta_acima_desce") if base.get("delta_acima_desce") == base.get("delta_acima_desce") and base.get("delta_acima_desce") is not None else base["delta_acima"]),
+                                  0.5, key=f"reg_par_dad_{sufixo}", help=ajuda)
+            st.caption("Pesquisa abaixo do custo (seguir a pesquisa levaria o preço para baixo do custo)")
+            d3, d4 = st.columns(2)
+            db_ = d3.number_input("Subindo (+%)", 1.0, 100.0, float(base["delta_abaixo"]), 0.5, key=f"reg_par_db_{sufixo}", help=ajuda)
+            dbd = d4.number_input("Descendo (−%)", 1.0, 100.0, float(base.get("delta_abaixo_desce") if base.get("delta_abaixo_desce") == base.get("delta_abaixo_desce") and base.get("delta_abaixo_desce") is not None else base["delta_abaixo"]),
+                                  0.5, key=f"reg_par_dbd_{sufixo}", help=ajuda)
+            valores = {"formato": formato, "curva_a": va, "curva_b": vb, "curva_c": vc, "delta_acima": da, "delta_abaixo": db_,
+                       "delta_acima_desce": dad, "delta_abaixo_desce": dbd}
             alvo = f"{len(cods)} filial(is) de {uf}" if cods else f"todo o estado {uf}"
             if st.button(f"Aplicar para {alvo}" if admin else f"Enviar para aprovação ({alvo})", type="primary", width="stretch",
                          icon=":material/check:" if admin else ":material/send:", key="reg_par_ok"):
@@ -594,7 +603,7 @@ def _formacao(df: pd.DataFrame) -> str:
                         pm.pedir(usuario, uf, cods, valores)
                         st.toast("Pedido enviado. A regra entra na mesa depois da aprovação do administrador.", icon=":material/pending:")
                 except Exception as exc:
-                    st.error(f"Não foi possível gravar: {exc}. Rode o bloco 19 do banco (supabase/bloco_19_universo_pp.sql).", icon=":material/error:")
+                    st.error(f"Não foi possível gravar: {exc}.", icon=":material/error:")
             if not admin:
                 _meus_pedidos("parametros")
             if len(params):
@@ -604,11 +613,12 @@ def _formacao(df: pd.DataFrame) -> str:
                     fmt = (f"Curva A {r['curva_a']:g}%, B {r['curva_b']:g}%, C {r['curva_c']:g}%" if str(r.get("formato")) == "curva"
                            else "Mercado − 0,01")
                     q1.caption(f"{r['estado']} {('filial ' + str(r['filial'])) if str(r['filial']) else '(estado inteiro)'}: {fmt}; "
-                               f"delta +{r['delta_acima']:g}% / −{r['delta_abaixo']:g}%")
+                               f"delta acima do custo +{r['delta_acima']:g}% / −{r['delta_acima_desce']:g}%, "
+                               f"abaixo do custo +{r['delta_abaixo']:g}% / −{r['delta_abaixo_desce']:g}%")
                     if admin and q2.button("", icon=":material/delete:", key=f"reg_par_rm_{r['estado']}_{r['filial']}", help="Remover"):
                         pm.remover(usuario, r["estado"], str(r["filial"])); st.rerun()
             else:
-                st.caption("Nenhuma regra cadastrada: Mercado − 0,01 e delta de ±25% (acima do custo) e ±15% (abaixo do custo).")
+                st.caption("Nenhuma regra cadastrada: Mercado − 0,01 e delta de +25% / −25% (acima do custo) e +15% / −15% (abaixo do custo).")
     return "curva"          # o % só existe nas linhas com regra de Curva de venda; nas demais vale Mercado − 0,01
 
 

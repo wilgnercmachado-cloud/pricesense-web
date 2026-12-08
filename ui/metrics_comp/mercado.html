@@ -719,13 +719,15 @@ function entradas(r){
   const mmax = pmax > 0 ? pmax : 30, umin = trv != null ? trv : DG.pc[q];
   const mx0 = c / (1 - mmax / 100), mx = tgt != null && tgf ? Math.min(mx0, tgt) : mx0, mn = c / (1 - umin / 100);
   const mv = D.r.mf[r] ? (D.r.mo[r] > 0 ? D.r.mo[r] : 0) : 0;
-  return { q, c, pmax, mmax, trv, umin, tgt, tgf, mx0, mx, mn, mv, cp: DG.cp[q], dla: (DG.dla[q] ?? 25) / 100, dlb: (DG.dlb[q] ?? 15) / 100, ppr: DG.ppr[q] || 0, ppm: DG.ppm[q] };
+  return { q, c, pmax, mmax, trv, umin, tgt, tgf, mx0, mx, mn, mv, cp: DG.cp[q], dla: (DG.dla[q] ?? 25) / 100, dlb: (DG.dlb[q] ?? 15) / 100,
+    dlad: ((DG.dlad && DG.dlad[q] != null) ? DG.dlad[q] : (DG.dla[q] ?? 25)) / 100, dlbd: ((DG.dlbd && DG.dlbd[q] != null) ? DG.dlbd[q] : (DG.dlb[q] ?? 15)) / 100, ppr: DG.ppr[q] || 0, ppm: DG.ppm[q] };
 }
 /* a regra da mesa (calc), só varejo, no formato pedido ('mercado' = mercado − 0,01; 'curva' = % da curva) */
 function motor(r, E, fmt){
   const vmk = D.r.mk[r];
   let ref = vmk, fora = false;
-  if (E.mv > 0) { const lim = (vmk - 0.01) < E.c ? E.dlb : E.dla; if (Math.abs(vmk / E.mv - 1) > lim + 1e-9) { ref = E.mv; fora = true; } }
+  if (E.mv > 0) { const d_ = vmk / E.mv - 1, ab = (vmk - 0.01) < E.c, lim = ab ? (d_ > 0 ? E.dlb : E.dlbd) : (d_ > 0 ? E.dla : E.dlad);
+    if (Math.abs(d_) > lim + 1e-9) { ref = E.mv; fora = true; } }
   let pct = fmt === 'curva' && E.cp != null ? E.cp : null, alvo = pct != null ? ref * pct / 100 : ref - 0.01, ppRg = -1;
   if (E.ppr === 1) { const m = E.ppm; if (m > 0) { ref = m; pct = null; alvo = m - 0.01; ppRg = 10; fora = false; } }
   else if (E.ppr === 2) { let mv = E.mv; if (!(mv > 0) && D.r.mo[r] > 0) mv = D.r.mo[r]; if (mv > 0) { ref = mv; pct = 100; alvo = mv; ppRg = 11; fora = false; } }
@@ -763,7 +765,7 @@ function explicar(r){
   const ok = (rg, titulo, resumo, passos) => ({ rg, titulo: titulo || REGRAS[rg][0], cor: (REGRAS[rg] || REGRAS[0])[1], resumo, passos, E, hoje, fmtNome });
   /* 1. a regra de hoje */
   for (const m of hoje) if (ct(m.nv) === alvoPdv) {
-    const refTxt = m.rg === 10 ? `menor preço de mercado do grupo PP na filial: R$ ${nf2.format(m.ref)}` : m.rg === 11 || m.fora ? `moda do mercado R$ ${nf2.format(m.ref)}${m.fora ? ` (o menor recente R$ ${nf2.format(D.r.mk[r])} está fora do delta seguro de ${nf0.format((D.r.mk[r] - 0.01 < E.c ? E.dlb : E.dla) * 100)}% em relação à moda)` : ''}`
+    const refTxt = m.rg === 10 ? `menor preço de mercado do grupo PP na filial: R$ ${nf2.format(m.ref)}` : m.rg === 11 || m.fora ? `moda do mercado R$ ${nf2.format(m.ref)}${m.fora ? ` (o menor recente R$ ${nf2.format(D.r.mk[r])} está fora do delta seguro de ${(() => { const d_ = D.r.mk[r] / m.ref - 1, ab = D.r.mk[r] - 0.01 < E.c, l = ab ? (d_ > 0 ? E.dlb : E.dlbd) : (d_ > 0 ? E.dla : E.dlad); return (d_ > 0 ? '+' : '−') + nf0.format(l * 100); })()}% em relação à moda)` : ''}`
       : `menor recente R$ ${nf2.format(D.r.mk[r])} · ${esc(loja(D.r.kv[r]))}${D.r.dpq[r] ? ', ' + esc(D.r.dpq[r]) : ''}`;
     if (m.rg === 8) return ok(8, null, `O PDV é o preço target do fornecedor, já programado (R$ ${nf2.format(E.tgt)}${DG.tga[E.q] ? ', vigente até ' + DG.tga[E.q] : ''}). Enquanto o target vigora a PriceMetrics não recomenda outro preço.`, []);
     if (m.rg === 9) return ok(9, null, `O PDV é o preço target do fornecedor (R$ ${nf2.format(E.tgt)}${DG.tga[E.q] ? ', vigente até ' + DG.tga[E.q] : ''}), sem a liberação para seguir o mercado.`, []);
@@ -817,7 +819,7 @@ function diagnostico(r){
       <div class="resumo">${x.resumo}</div>
       ${x.passos.length || x.rg !== 5 ? `<div class="passos">${passos}</div>` : ''}
       ${hojeTxt}
-      <div class="cfg">Configuração de hoje: custo R$ ${nf2.format(E.c)} · régua ${REGRA_RND[RND].nome} · delta seguro ${nf0.format(E.dla * 100)}% acima e ${nf0.format(E.dlb * 100)}% abaixo${E.cp != null ? ` · curva ${'ABC'[D.r.curva[r]]} ${nf1.format(E.cp)}%` : ''}${E.ppr ? ' · Universo PP' : ''}.</div></div></div>`;
+      <div class="cfg">Configuração de hoje: custo R$ ${nf2.format(E.c)} · régua ${REGRA_RND[RND].nome} · delta seguro acima do custo +${nf0.format(E.dla * 100)}% / −${nf0.format(E.dlad * 100)}% e abaixo do custo +${nf0.format(E.dlb * 100)}% / −${nf0.format(E.dlbd * 100)}%${E.cp != null ? ` · curva ${'ABC'[D.r.curva[r]]} ${nf1.format(E.cp)}%` : ''}${E.ppr ? ' · Universo PP' : ''}.</div></div></div>`;
   dlg.classList.add('on');
   $('dX').onclick = () => dlg.classList.remove('on');
   dlg.onclick = e => { if (e.target === dlg) dlg.classList.remove('on'); };

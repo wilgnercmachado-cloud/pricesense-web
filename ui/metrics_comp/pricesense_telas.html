@@ -1908,6 +1908,11 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   const FORMATO = A.formato === 'curva' ? 'curva' : 'mercado';               // formato do usuário: Mercado − 0,01 ou Curva de venda
   const PCT = i => FORMATO === 'curva' && D.cp && D.cp[i] != null ? D.cp[i] : null;   // % da curva da linha (sem parâmetro: mercado − 0,01)
   const DLA = i => (D.dla && D.dla[i] != null ? D.dla[i] : 25) / 100, DLB = i => (D.dlb && D.dlb[i] != null ? D.dlb[i] : 15) / 100;
+  /* delta seguro (08/12/2026): subindo (pesquisa acima da moda) e descendo (abaixo), para pesquisa acima e abaixo do custo;
+     sem o "descendo" (base antiga), vale o mesmo valor do "subindo" */
+  const DLAD = i => (D.dlad && D.dlad[i] != null ? D.dlad[i] / 100 : DLA(i)), DLBD = i => (D.dlbd && D.dlbd[i] != null ? D.dlbd[i] / 100 : DLB(i));
+  const LIMD = (i, abaixo, d) => abaixo ? (d > 0 ? DLB(i) : DLBD(i)) : (d > 0 ? DLA(i) : DLAD(i));
+  const sinalLim = (d, lim) => (d > 0 ? '+' : '−') + nf0.format(lim * 100) + '%';
   const CORTES = [['Encarte, mídia ou app vigente', 'tagi'], ['Promoção comercial com IP até 100%', 'alerta'], ['Delta entre −1,5% e +1,5%', 'pct']];
   const NV = new Float64Array(N), NA = new Float64Array(N), RG = new Uint8Array(N), MN = new Float64Array(N), MX = new Float64Array(N), OB = new Float64Array(N);
   const UMIN = new Float64Array(N), UMAX = new Float64Array(N), UOBJ = new Float64Array(N), CT = new Uint8Array(N), MUD = new Uint8Array(N), REAP = new Uint8Array(N);
@@ -1971,7 +1976,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     /* referência: o preço vencedor; fora do delta seguro em relação à moda, a referência passa a ser a moda (motor e Optimus) */
     let ref = vmk, refA = amk, fora = false;
     if (!semPesq(i)) { const [mv_, ma_] = modaItem(i);
-      if (mv_ > 0) { const lim = (vmk - CENT) < c ? DLB(i) : DLA(i); if (Math.abs(vmk / mv_ - 1) > lim + 1e-9) { ref = mv_; refA = ma_ > 0 ? ma_ : mv_; fora = true; } } }
+      if (mv_ > 0) { const d_ = vmk / mv_ - 1, lim = LIMD(i, (vmk - CENT) < c, d_); if (Math.abs(d_) > lim + 1e-9) { ref = mv_; refA = ma_ > 0 ? ma_ : mv_; fora = true; } } }
     let pct = PCT(i), alvo = pct != null ? ref * pct / 100 : ref - CENT;      // curva de venda: % do concorrente; padrão: concorrente − 0,01
     /* Universo PP (Primeiro Preço): no grupo categoria + linha + unidade, o Low Price fica 0,01 abaixo do menor preço
        de mercado do grupo na filial; os demais produtos do grupo vão para a moda da filial */
@@ -2105,8 +2110,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (a.tipo === 'encarte_ok') L.push(`• Pesquisa: suspeita de encarte descartada (${a.decisao}).`);
       else if (a.tipo === 'encarte') L.push(`• Pesquisa: possível erro de tipo de coleta, o mesmo preço apareceu como ${a.enc.tipo.toLowerCase()} em ${a.enc.dia}${a.enc.outra ? ' em outra loja da mesma empresa (' + a.enc.outra + ')' : ''}. O Optimus trataria (botão direito para aplicar).`);
       else if (a.moda != null) L.push(a.tipo === 'erro'
-        ? `• Pesquisa: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), fora do limite de ±${nf0.format(a.lim * 100)}%: possível erro de pesquisa; o Optimus usaria ${R$(a.alvo)}.`
-        : `• Pesquisa consistente: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), dentro do limite de ±${nf0.format(a.lim * 100)}%.`);
+        ? `• Pesquisa: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), fora do limite de ${sinalLim(a.delta, a.lim)}: possível erro de pesquisa; o Optimus usaria ${R$(a.alvo)}.`
+        : `• Pesquisa consistente: ${(a.delta > 0 ? '+' : '') + P1(a.delta)} da ${a.fonte} (${R$(a.moda)}), dentro do limite de ${sinalLim(a.delta, a.lim)}.`);
       else L.push('• Pesquisa: sem moda confiável do concorrente para comparar.');
       if (a.tipo === 'encarte' && a.ddeAlto) L.push('• ' + avisoDDE(i, a.nomeV, a.venc, a.persist));
     }
@@ -2153,7 +2158,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
         if (o.dA) L.push(avisoDDE(i, o.n, o.v, o.ps));
         return fechar(); }
       if (o.v != null) L.push(`1. Preço vencedor da linha: ${o.n} a ${R$(o.v)}${o.tp ? ' (' + o.tp.toLowerCase() + ')' : ''}${o.dia ? ' em ' + o.dia : ''}, o mesmo menor preço do mercado usado na mesa.`);
-      if (o.mo != null) L.push(`2. Comparado com a ${o.f}: ${R$(o.mo)}. Diferença de ${(o.d > 0 ? '+' : '') + P1(o.d)}; o limite é ±${nf0.format((o.lim || 0) * 100)}% porque o vencedor está ${o.ac ? 'abaixo' : 'acima'} do custo (${R$(D.cu[i])}).`);
+      if (o.mo != null) L.push(`2. Comparado com a ${o.f}: ${R$(o.mo)}. Diferença de ${(o.d > 0 ? '+' : '') + P1(o.d)}; o limite é ${sinalLim(o.d, o.lim || 0)} porque o vencedor está ${o.ac ? 'abaixo' : 'acima'} do custo (${R$(D.cu[i])}) e ${o.d > 0 ? 'acima' : 'abaixo'} da moda.`);
       else L.push('2. Sem moda confiável para comparar.');
       if (o.dec) L.push(`3. Decisão: ${o.dec}${o.al != null ? ' = ' + R$(o.al) : ''}.`);
       if (o.nota) L.push(`4. Limite: o alvo passou do ${o.nota === 'teto' ? 'máximo' : 'mínimo'} e ficou em ${R$(o.nota === 'teto' ? MX[i] : MN[i])}.`);
@@ -3008,8 +3013,8 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       /* o secundário também é conferido: cai se estiver abaixo do encarte suspeito OU fora do delta seguro da própria moda */
       let fora = null;
       if (sec) { if (sec.v < sus.v - 1e-9) fora = `está abaixo do próprio encarte suspeito (${nf2.format(sus.v)})`;
-        else { const ms = modaConc(sec.k, rows); if (ms) { const lim = (sec.v - CENT) < c ? DLB(i) : DLA(i), dv = sec.v / ms.v - 1;
-          if (Math.abs(dv) > lim + 1e-9) fora = `se afasta ${(dv > 0 ? '+' : '') + nf1.format(dv * 100)}% da própria moda de ${nf2.format(ms.v)} (${ms.n} dias), além do delta de ±${nf0.format(lim * 100)}%`; } } }
+        else { const ms = modaConc(sec.k, rows); if (ms) { const dv = sec.v / ms.v - 1, lim = LIMD(i, (sec.v - CENT) < c, dv);
+          if (Math.abs(dv) > lim + 1e-9) fora = `se afasta ${(dv > 0 ? '+' : '') + nf1.format(dv * 100)}% da própria moda de ${nf2.format(ms.v)} (${ms.n} dias), além do delta de ${sinalLim(dv, lim)}`; } } }
       const abaixo = (alvo, txt) => alvo < venc - CENT - 1e-9
         ? seguir('alternativa abaixo do vencedor', `${nomeV} parece encarte, mas ${txt} ficaria abaixo do próprio vencedor (${nf2.format(venc)}): segue o vencedor − 0,01`, { sec, secFora: fora, alt: alvo + CENT, altTxt: txt })
         : null;
@@ -3025,19 +3030,19 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (sec) return { ...comum, alvo: sec.v - CENT, motivo: 'possível erro de tipo de coleta', moda, delta: null, lim: null, tipo: 'encarte', enc: sus, sec, persist: ps, ddeAlto,
         decisao: `${nomeV} a ${nf2.format(venc)} (${tpV.toLowerCase()}) parece o encarte de ${sus.dia} (${sus.tipo.toLowerCase()} a ${nf2.format(sus.v)}${sus.outra ? ', ' + sus.outra : ''}): usa o concorrente secundário ${sec.nome} a ${nf2.format(sec.v)} (${sec.tipo.toLowerCase()}, ${sec.dia}) − 0,01` }; }
     if (!(moda > 0)) return { ...comum, alvo: venc - CENT, motivo: 'sem moda para comparar', moda: null, delta: null, lim: null, tipo: 'ok', decisao: 'segue o preço vencedor − 0,01' };
-    const delta = venc / moda - 1, abaixoCusto = venc < c, lim = abaixoCusto ? DLB(i) : DLA(i);
+    const delta = venc / moda - 1, abaixoCusto = venc < c, lim = LIMD(i, abaixoCusto, delta);
     if (Math.abs(delta) <= lim) return { ...comum, alvo: venc - CENT, motivo: abaixoCusto ? 'abaixo do custo, consistente' : 'pesquisa consistente', moda, delta, lim, abaixoCusto, tipo: abaixoCusto ? 'custo' : 'ok', decisao: 'dentro do limite: segue o preço vencedor − 0,01' };
     /* fora do limite (02/12/2026): 1º o concorrente secundário da filial (próximo menor preço válido no recorte), se ele for
        consistente com a própria moda (dentro do delta seguro); 2º a menor moda entre os concorrentes */
     const sec = secundario(i, wk, fil, rows);
     let secFora = null;
-    if (sec) { const ms = modaConc(sec.k, rows), limS = (sec.v - CENT) < c ? DLB(i) : DLA(i);
+    if (sec) { const ms = modaConc(sec.k, rows);
       if (!ms) secFora = `não tem moda consistente (3 dias ou mais com o mesmo preço) para confirmar o preço`;
-      else { const dv = sec.v / ms.v - 1;
+      else { const dv = sec.v / ms.v - 1, limS = LIMD(i, (sec.v - CENT) < c, dv);
         if (Math.abs(dv) <= limS + 1e-9)
           return { ...comum, alvo: sec.v - CENT, motivo: 'possível erro de pesquisa', moda, delta, lim, abaixoCusto, tipo: 'erro', sec, secModa: ms,
             decisao: `fora do limite: usa o concorrente secundário ${sec.nome} a ${nf2.format(sec.v)} (${sec.tipo.toLowerCase()}, ${sec.dia}), consistente com a própria moda de ${nf2.format(ms.v)} (${ms.n} dias, ${(dv > 0 ? '+' : '') + nf1.format(dv * 100)}%) − 0,01` };
-        secFora = `se afasta ${(dv > 0 ? '+' : '') + nf1.format(dv * 100)}% da própria moda de ${nf2.format(ms.v)} (${ms.n} dias), além do delta de ±${nf0.format(limS * 100)}%`; } }
+        secFora = `se afasta ${(dv > 0 ? '+' : '') + nf1.format(dv * 100)}% da própria moda de ${nf2.format(ms.v)} (${ms.n} dias), além do delta de ${sinalLim(dv, limS)}`; } }
     const base = menorModa != null ? Math.min(moda, menorModa) : moda;
     const txtSec = sec ? `o secundário ${sec.nome} (${nf2.format(sec.v)}) ${secFora}; ` : 'sem concorrente secundário no recorte; ';
     return { ...comum, alvo: base - CENT, motivo: 'possível erro de pesquisa', moda, delta, lim, abaixoCusto, base, tipo: 'erro', sec, secFora,
@@ -3078,7 +3083,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       let imp0 = 0, imp1 = 0; mud.forEach(x => { imp0 += (NV[x.i] - D.vm[x.i]) * D.un[x.i]; imp1 += (x.nv - D.vm[x.i]) * D.un[x.i]; });
       PREVIA = itens; b.classList.remove('rodando');
       $('pOpt').innerHTML = `<h4>${ic('robo', '#7A3FD1')} Optimus</h4>
-        <div class="regras-opt">Para cada item, o Optimus parte do mesmo preço vencedor da linha (o menor preço do mercado da mesa) e compara com a moda do próprio concorrente vencedor (coletas regulares, de promoção e de ponto extra), ou com a menor moda dos concorrentes da filial quando faltam dados. Acima do custo, tolera ±25%; abaixo do custo, ±15%. Dentro da faixa, segue o menor preço − R$ 0,01; fora, usa o concorrente secundário da filial (próximo menor preço válido) quando ele está dentro do delta da própria moda; se não estiver, a menor moda confiável (do vencedor ou de outro concorrente da filial) − R$ 0,01. O arredondamento nunca passa do preço de referência: quando o centavo abaixo não é válido, fica igual ao mercado. Respeita mínima, máxima, piso da cesta, arredondamento e o limite de 15% no atacado. Com DDE acima de ${DDE_META} dias, mantém o IP no máximo em 100%. Itens ajustados à mão não são alterados.</div>
+        <div class="regras-opt">Para cada item, o Optimus parte do mesmo preço vencedor da linha (o menor preço do mercado da mesa) e compara com a moda do próprio concorrente vencedor (coletas regulares, de promoção e de ponto extra), ou com a menor moda dos concorrentes da filial quando faltam dados. Tolera o delta seguro da Regra de Negócio: um limite subindo (pesquisa acima da moda) e outro descendo, para pesquisa acima e abaixo do custo (padrão ±25% acima do custo e ±15% abaixo). Dentro da faixa, segue o menor preço − R$ 0,01; fora, usa o concorrente secundário da filial (próximo menor preço válido) quando ele está dentro do delta da própria moda; se não estiver, a menor moda confiável (do vencedor ou de outro concorrente da filial) − R$ 0,01. O arredondamento nunca passa do preço de referência: quando o centavo abaixo não é válido, fica igual ao mercado. Respeita mínima, máxima, piso da cesta, arredondamento e o limite de 15% no atacado. Com DDE acima de ${DDE_META} dias, mantém o IP no máximo em 100%. Itens ajustados à mão não são alterados.</div>
         <div class="oresumo"><div><span>Analisados</span><b>${nf0.format(itens.length)}</b></div><div><span>Mudam de preço</span><b>${nf0.format(mud.length)}</b></div>
           <div><span>Possíveis erros de pesquisa</span><b class="neg">${nf0.format(erros)}</b></div><div><span>DDE acima de ${DDE_META}</span><b>${nf0.format(ddeN)}</b></div>
           <div><span>Encarte coletado com outro tipo</span><b class="neg">${nf0.format(encN)}</b></div><div><span>Abaixo do custo (consistente)</span><b>${nf0.format(custo)}</b></div><div><span>Ajustados à mão (mantidos)</span><b>${nf0.format(manuais)}</b></div>

@@ -439,7 +439,7 @@ def diagnostico_v3(versao: str, ufs: tuple[str, ...], compradores: tuple[str, ..
     piso = (_time or {}).get("piso") or {}
     pc_ = [float((piso.get(str(x)) or {}).get("cesta", -15)) for x in e["Estado"].astype(str)]
     dados = {"rnd": str((_time or {}).get("rnd") or "8"), "i": e.index.astype(int).tolist(),
-             "pmax": r2(pmax), "trava": r2(trava), "pc": pc_, "cp": par["cp"], "dla": par["dla"], "dlb": par["dlb"],
+             "pmax": r2(pmax), "trava": r2(trava), "pc": pc_, "cp": par["cp"], "dla": par["dla"], "dlb": par["dlb"], "dlad": par["dlad"], "dlbd": par["dlbd"],
              "tgt": tgl["tgt"], "tgf": tgl["tgf"], "tgp": tgl.get("tgp", [0] * len(e)), "tga": tgl.get("tga", [None] * len(e)),
              "ppr": ppr, "ppm": ppm, "amk": r2(e["amk"]) if "amk" in e else [None] * len(e)}
     return _gz(dados)
