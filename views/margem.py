@@ -24,7 +24,18 @@ def _tokens() -> str:
 
 @st.cache_data(show_spinner=False, max_entries=6, ttl=3600)
 def _pacote(chave: str, _df: pd.DataFrame, _regras: pd.DataFrame) -> dict:
-    return rv.montar(_df, _regras)
+    pacote = rv.montar(_df, _regras)
+    # linha de cada produto (dim_produto), para ver a revisão por linha: Categoria › Linha e Linha › Produto
+    try:
+        from core import dim_produto as dp
+        ids = tuple(p["cod"] for c in pacote["categorias"] for p in c["produtos"] if p.get("cod") is not None)
+        at = dp.atributos(ids).get("itens", {}) if ids else {}
+    except Exception:
+        at = {}
+    for c in pacote["categorias"]:
+        for p in c["produtos"]:
+            p["linha"] = (at.get(p.get("cod")) or {}).get("ln") or ""
+    return pacote
 
 
 @st.cache_data(show_spinner=False, max_entries=6, ttl=3600)
@@ -103,9 +114,11 @@ def render() -> None:
     if not ufs:
         ui.vazio("Nenhum estado atribuído ao seu usuário", "Peça ao administrador para definir seus estados na Administração.")
         return
+    # mesmo topo da PriceMetrics: o botão de verdade dos filtros sai da tela e quem abre é o botão "Filtros" da própria tela
     st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:.75rem 1rem 0 1rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
             "[data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock']{gap:.4rem}"
-            ".st-key-mg_topo{gap:8px}</style>")
+            ".st-key-mg_topo{position:fixed !important;top:12px;right:20px;z-index:1000002;width:auto !important;gap:8px}"
+            "html.ps-mg-filtro .st-key-mg_topo{top:0;right:auto;left:-9999px;width:1px !important;height:1px;overflow:hidden;opacity:0;z-index:-1}</style>")
     # filtros (09/12/2026): tudo num botão só; o rótulo resume o que está escolhido
     if "mg_ufs" not in ss:
         ss.mg_ufs = ufs[:1]
@@ -117,6 +130,7 @@ def render() -> None:
             resumo_f.append(f"{n} {um if n == 1 else varios}")
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="mg_topo"):
         with st.popover("Filtros · " + " · ".join(resumo_f), icon=":material/filter_list:", width="content"):
+            ui.gaveta_topo("Filtros", "Estado, filial, departamento, comprador, categoria e fornecedor da revisão")
             sel_uf = st.multiselect("Estados", ufs, key="mg_ufs", placeholder="Todos os estados")
             ufs_ok = sel_uf or ufs
             no_uf = df[sig.isin(ufs_ok)]

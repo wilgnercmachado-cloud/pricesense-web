@@ -464,6 +464,9 @@ html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; 
 .st-key-ps_atualizar button [data-testid="stIconMaterial"] { color: var(--ps-ink) !important; font-size: 20px !important; }
 .st-key-ps_atualizar button:hover [data-testid="stIconMaterial"] { color: var(--ps-primary) !important; }
 html.ps-foco-mesa .st-key-ps_atualizar { display: none !important; }
+/* os botões fixos do topo das telas (Filtros da Market Metrics, Promo e PriceMetrics) chegam para a esquerda e não ficam embaixo dele */
+html:has(.st-key-ps_atualizar) .st-key-mk_topo, html:has(.st-key-ps_atualizar) .st-key-promo_topo, html:has(.st-key-ps_atualizar) .st-key-reg_topo,
+html:has(.st-key-ps_atualizar) .st-key-mg_topo { right: 66px !important; }
 .st-key-ps_sino [data-testid="stPopoverButton"], #ps-fs, .st-key-ps_tema button { width: 64px !important; min-width: 64px !important; height: 40px !important;
   min-height: 40px !important; padding: 0 !important; border-radius: 12px !important; background: transparent !important; border: 1px solid transparent !important;
   box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; display: grid !important; place-items: center;

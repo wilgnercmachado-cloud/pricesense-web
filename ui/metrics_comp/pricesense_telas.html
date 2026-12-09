@@ -363,6 +363,7 @@ body.foco .kpis,body.foco .linha2{display:grid}
 #app{gap:10px;padding:2px 2px 2px 2px}
 body.fs #app{padding:10px}
 .topo{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;position:relative;z-index:30}
+body.com-atual .topo{padding-right:50px}
 .marca{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;min-width:0;flex:0 1 auto}
 .marca h1{flex-basis:100%;font-size:18px;font-weight:650;letter-spacing:-.025em}
 .marca small{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -1401,33 +1402,64 @@ html,body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <style id="css-margem" media="not all">
-.mtab tr.on td{background:color-mix(in srgb,var(--primary) 12%,var(--surface-solid)) !important}.mtab tr.on td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+.mtab tr.on td,.mtab tr.on td:first-child{background:color-mix(in srgb,var(--primary) 12%,var(--surface-solid)) !important}.mtab tr.on td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
 .mtab:focus{outline:none}.mtab td.calc{color:var(--muted);font-style:italic;text-align:center}.mtab .pos{color:var(--up)}.qt{color:var(--muted);font-weight:400}
 .mtab td:last-child,.mtab th:last-child{min-width:200px}.dg{white-space:nowrap}
 html,body{margin:0;background:transparent;color:var(--ink);font-family:'Geist',system-ui,sans-serif}
-#app{padding:4px 2px 10px}
-.mtopo{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:10px}
-.mtopo h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.03em}.mtopo h1 b{color:var(--primary)}.mtopo small{color:var(--muted);font-size:11.5px}
-.mk{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.mk div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:7px 12px;min-width:110px;box-shadow:var(--shadow)}
-.mk span{display:block;font-size:11px;color:var(--muted)}.mk b{font:600 14px 'Geist Mono',monospace}
-.mbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+/* 09/12/2026: mesmo padrão da PriceMetrics: topo com título e ações, placar único, grade que ocupa o resto da janela */
+*{box-sizing:border-box}
+#root{overflow:hidden}
+#app{display:flex;flex-direction:column;gap:10px;height:100%;padding:2px}
+.mtopo{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;flex:none}
+body.com-atual .mtopo{padding-right:50px}
+.marca{min-width:0}
+.marca h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.025em}
+.marca small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;margin-top:2px}
+.macoes{display:flex;align-items:center;gap:8px;flex:none}
+.mbt{height:38px;padding:0 14px 0 12px;display:inline-flex;align-items:center;gap:7px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 12.5px 'Geist',sans-serif;cursor:pointer;white-space:nowrap;max-width:340px}
+.mbt .lb{overflow:hidden;text-overflow:ellipsis}
+.mbt svg{width:16px;height:16px;flex:none}
+.mbt:hover{border-color:var(--primary);color:var(--primary)}
+.placar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.3fr);border-radius:16px;background:var(--surface-solid);border:1px solid var(--line);overflow:hidden;flex:none}
+.pc{position:relative;padding:11px 16px 10px;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pc+.pc::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;background:var(--line)}
+.pc span{font-size:11.5px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc b span{font:inherit;letter-spacing:inherit;color:inherit}.pc b span.neg{color:var(--down)}.pc b span.pos{color:var(--up)}
+.pc b{font:600 21px 'Geist',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;line-height:1.25}
+.pc i{font-style:normal;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc i.pos{color:var(--up)}.pc i.neg{color:var(--down)}
+.pc.saldo{background:var(--raised)}.pc.saldo::before{display:none}.pc.saldo b{font-size:24px}
+.pc.saldo.sp{background:color-mix(in srgb,var(--up) 11%,var(--surface-solid))}.pc.saldo.sp b,.pc.saldo.sp b span{color:var(--up)}
+.pc.saldo.sn{background:color-mix(in srgb,var(--down) 10%,var(--surface-solid))}.pc.saldo.sn b,.pc.saldo.sn b span{color:var(--down)}
+@media (max-width:1250px){.placar{grid-template-columns:repeat(4,minmax(0,1fr))}.pc:nth-child(4n+1)::before{display:none}.pc:nth-child(n+5){border-top:1px solid var(--line)}}
+.mseg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
+.mseg button{height:26px;border:0;background:none;border-radius:8px;padding:0 10px;font:550 12px 'Geist',sans-serif;color:var(--muted);cursor:pointer;white-space:nowrap}
+.mseg button:hover{color:var(--primary)}.mseg button.on{background:var(--primary-soft);color:var(--primary)}
+.msep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.mabr{margin-left:auto}
+td.vaz{color:var(--muted);font-family:'Geist',sans-serif;padding:24px 14px;height:auto}
+.mbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none}
 .mbar input{height:32px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);padding:0 10px;min-width:260px;font:13px 'Geist',sans-serif}
 .mchip{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:550 12px 'Geist',sans-serif;cursor:pointer}
 .mchip.on{background:var(--primary);color:#fff;border-color:transparent}.mchip em{font-style:normal;opacity:.7;margin-left:4px;font-family:'Geist Mono',monospace}
-.mext{margin-left:auto}.mext+.menv{margin-left:0}
 .mcx .mopc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.mcx .mopc label{display:flex;gap:8px;align-items:flex-start;margin:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;font-size:12.5px;line-height:1.35}
 .mcx .mopc label small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}.mcx .mopc label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
-.menv{margin-left:auto;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:700 12.5px 'Geist',sans-serif;cursor:pointer;box-shadow:0 8px 22px -10px var(--primary)}
+.menv{height:38px;border-radius:11px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:700 12.5px 'Geist',sans-serif;cursor:pointer;box-shadow:0 8px 22px -10px var(--primary)}
 .menv:disabled{opacity:.45;cursor:default}
-.mtab{border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 150px)}
+.mtab{flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;background:var(--surface-solid);overflow:auto}
+/* a primeira coluna fica parada ao rolar para a direita, como na PriceMetrics */
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--surface-solid);box-shadow:1px 0 0 var(--line)}th:first-child{z-index:3}
+.mtab::-webkit-scrollbar{width:10px;height:10px}.mtab::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:8px;border:2px solid var(--surface-solid)}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
 th{position:sticky;top:0;z-index:2;background:var(--surface-solid);color:var(--muted);font-weight:600;font-size:11.5px;text-align:right;padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 th.l,td.l{text-align:left}th.sug{color:var(--primary)}
 td{height:34px;padding:0 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-family:'Geist Mono',monospace;font-size:12.5px}
-tr.cat td{background:color-mix(in srgb,var(--primary) 5%,var(--surface-solid));font-weight:600;cursor:pointer}
-tr.cat:hover td{background:color-mix(in srgb,var(--primary) 10%,var(--surface-solid))}
-tr.cat td.l{font-family:'Geist',sans-serif;font-size:13px}tr.prod td.l{font-size:12.5px}tr.prod td.l{font-family:'Geist',sans-serif;padding-left:28px}
+tr.grp td{background:color-mix(in srgb,var(--primary) 5%,var(--surface-solid));font-weight:600;cursor:pointer}
+tr.grp:hover td{background:color-mix(in srgb,var(--primary) 10%,var(--surface-solid))}
+tr.grp.n2 td{background:color-mix(in srgb,var(--primary) 2%,var(--surface-solid));font-weight:550}
+tr.grp td.l{font-family:'Geist',sans-serif;font-size:13px}tr.grp.n2 td.l{padding-left:28px;font-size:12.5px}
+tr.prod td.l{font-family:'Geist',sans-serif;font-size:12.5px}tr.prod.n2 td.l{padding-left:28px}tr.prod.n3 td.l{padding-left:46px}
+tr.prod:hover td{background:color-mix(in srgb,var(--primary) 4%,var(--surface-solid))}
 .car{display:inline-block;width:14px;color:var(--primary)}
 .ces{margin-left:6px;font:700 9.5px 'Geist Mono',monospace;padding:1px 5px;border-radius:5px;background:var(--amber-soft);color:var(--amber)}
 .av{display:block;font:500 11px 'Geist',sans-serif;color:var(--amber);margin-top:1px}
@@ -3807,40 +3839,83 @@ function montar(A){
       if (p.obj != null) { a.o += p.obj * v; a.mi += (p.min ?? 0) * v; a.mx += (p.max ?? 0) * v; a.wr += v; } }
     return { venda: a.venda, lucro_ant: a.la, mg_ant: a.venda ? a.va / a.venda : null, mg_merc: a.wm ? a.mm / a.wm : null, sim: { luc: a.luc, rec: a.rec, pm: a.pm, mq: a.mq },
       cons: a.venda ? a.cons / a.venda : 0, obj: a.wr ? a.o / a.wr : null, min: a.wr ? a.mi / a.wr : null, max: a.wr ? a.mx / a.wr : null, calc: a.calc }; }
-  const visivel = p => (!FILTRO || p.nome.toLowerCase().includes(FILTRO)) && (!DG || diag(ipSim(p.sim), p.consist)[0] === DG);
+  /* agrupamento (09/12/2026): o analista escolhe como ver a revisão. Os grupos somam os produtos de baixo e as sugestões
+     digitadas num grupo valem para todos os produtos dele (a objetiva não muda os itens da cesta). */
+  const MODOS = [['cp', 'Categoria › Produto'], ['cl', 'Categoria › Linha'], ['lp', 'Linha › Produto'], ['c', 'Categoria'], ['p', 'Produto']];
+  let MODO = 'cp'; try { const m = localStorage.getItem('ps_mg_modo'); if (MODOS.some(x => x[0] === m)) MODO = m; } catch (e) {}
+  const ABERTOS = new Set();
+  const PRODS = []; for (const c of CATS) for (const p of c.produtos) { p.cat = c; PRODS.push(p); }
+  const vendaDe = ps => ps.reduce((a, p) => a + (p.venda || 0), 0);
+  const metaDe = ps => { let n = 0, d = 0; for (const p of ps) if (p.meta != null) { n += p.meta * (p.venda || 0); d += p.venda || 0; } return d > 0 ? n / d : null; };
+  function porLinha(ps, pref){ const m = new Map();
+    for (const p of ps) { const l = p.linha || 'Sem linha'; let g = m.get(l); if (!g) m.set(l, g = { key: pref + 'L:' + l, nome: l, tipo: 'lin', produtos: [] }); g.produtos.push(p); }
+    const gs = [...m.values()]; gs.forEach(g => { g.meta = metaDe(g.produtos); g.qt = g.produtos.length; }); return gs.sort((a, b) => vendaDe(b.produtos) - vendaDe(a.produtos)); }
+  const porCat = () => CATS.map(c => ({ key: 'C:' + c.nome, nome: c.nome, tipo: 'cat', meta: c.meta, mg_merc: c.mg_merc, produtos: c.produtos, qt: c.produtos.length }));
+  function grupos(){
+    if (MODO === 'p') return [...PRODS].sort((a, b) => (b.venda || 0) - (a.venda || 0)).map(p => ({ tipo: 'prod', p }));
+    if (MODO === 'c') return porCat();
+    if (MODO === 'cl') return porCat().map(g => Object.assign(g, { filhos: porLinha(g.produtos, g.key + '|') }));
+    if (MODO === 'lp') return porLinha(PRODS, '').map(g => Object.assign(g, { filhos: [...g.produtos].sort((a, b) => (b.venda || 0) - (a.venda || 0)).map(p => ({ tipo: 'prod', p })) }));
+    return porCat().map(g => Object.assign(g, { filhos: g.produtos.map(p => ({ tipo: 'prod', p })) }));
+  }
+  const visivel = p => (!FILTRO || p.nome.toLowerCase().includes(FILTRO) || (p.linha || '').toLowerCase().includes(FILTRO)) && (!DG || diag(ipSim(p.sim), p.consist)[0] === DG);
   const inp = (p, campo, cls = '') => `<input class="sg ${cls}${p[campo] !== p['o_' + campo.slice(2)] ? ' ed' : ''}" data-k="${p.k}" data-c="${campo}" value="${p[campo] == null ? '' : nf1.format(p[campo])}">`;
-  const inpCat = (c, campo, v) => `<input class="sg" data-cat="${c.k}" data-c="${campo}" value="${v == null ? '' : nf1.format(v)}" title="Aplica a todos os produtos da categoria">`;
+  const inpG = (gi, campo, nome) => `<input class="sg" data-g="${gi}" data-c="${campo}" value="" title="Aplica a todos os produtos ${esc(nome)}">`;
   const simCel = (s, la, calc) => calc ? '<td colspan="2" class="calc">calculando…</td>' : `<td>${brl(s.luc)}</td><td>${ganho(s.luc - (la || 0))}</td>`;
-  let LIN = [];                                          // linhas visíveis na ordem da tela (para a seta)
-  function linhas(){ let h = ''; LIN = [];
-    for (const c of CATS) { const vis = c.produtos.filter(visivel); if (!vis.length) continue; const a = agregado(c), [dc, dt] = diag(ipSim(a.sim), a.cons);
-      const r = LIN.length; LIN.push({ t: 'c', c });
-      h += `<tr class="cat${SELR === r ? ' on' : ''}" data-r="${r}" data-cat="${c.k}"><td class="l"><input type="checkbox" data-selcat="${c.k}" ${c.produtos.every(p => p.sel) ? 'checked' : ''}> <span class="car">${c.aberta ? '▾' : '▸'}</span>${esc(c.nome)} <small class="qt">${c.produtos.length} produtos</small></td>
-        <td>R$ ${nf0.format(a.venda)}</td><td>${brl(a.lucro_ant)}</td><td>${pc(a.mg_ant)}</td><td>${pc(c.meta)}</td><td>${pc(c.mg_merc)}</td><td>${pc(a.obj)}</td><td>${pc(a.min)}</td><td>${pc(a.max)}</td>
-        <td>${inpCat(c, 's_obj', null)}</td><td>${inpCat(c, 's_min', null)}</td><td>${inpCat(c, 's_max', null)}</td><td>–</td><td>–</td>
-        ${simCel(a.sim, a.lucro_ant, a.calc)}<td>${pc(mgSim(a.sim))}</td><td>${isFinite(ipSim(a.sim)) ? nf1.format(ipSim(a.sim) * 100) : '–'}</td>
-        <td class="l"><span class="dg ${dc}" title="Com as sugestões, a categoria realiza ${mgSim(a.sim) == null ? '–' : nf1.format(mgSim(a.sim)) + '%'} de margem (meta ${c.meta == null ? '–' : nf1.format(c.meta) + '%'}), com o volume dos últimos 30 dias.">${dt}</span></td></tr>`;
-      if (c.aberta) for (const p of vis) { const ip = ipSim(p.sim), [d1, d2] = diag(ip, p.consist), rr = LIN.length; LIN.push({ t: 'p', p });
-        h += `<tr class="prod${SELR === rr ? ' on' : ''}" data-r="${rr}"><td class="l"><input type="checkbox" data-sel="${p.k}" ${p.sel ? 'checked' : ''}> ${esc(p.nome)}${p.cesta ? '<span class="ces">CESTA</span>' : ''}</td>
-          <td>R$ ${nf0.format(p.venda || 0)}</td><td>${brl(p.lucro_ant)}</td><td>${pc(p.mg_ant)}</td><td>${pc(p.meta)}</td><td title="${esc(p.origem || '')}">${pc(p.mg_merc)}</td><td>${pc(p.obj)}</td><td>${pc(p.min)}</td><td>${pc(p.max)}</td>
-          <td title="Base: ${esc(p.origem || '')}, puxada para a meta até 3 pontos do mercado">${inp(p, 's_obj')}</td><td>${inp(p, 's_min')}</td><td>${inp(p, 's_max', 'mx')}</td><td>${din(precoObj(p))}</td><td>${din(precoMax(p))}</td>
-          ${simCel(p.sim || {}, p.lucro_ant, p.calc)}<td>${pc(mgSim(p.sim))}</td><td>${isFinite(ip) ? nf1.format(ip * 100) : '–'}</td>
-          <td class="l"><span class="dg ${d1}" title="Custo médio ${din(p.cu)} · preço atual ${din(p.vm)} · ${p.filiais} filial(is) · pesquisa consistente em ${nf0.format((p.consist || 0) * 100)}% do volume">${d2}</span></td></tr>`; } }
+  let LIN = [], GREG = [];                               // linhas visíveis na ordem da tela (para a seta) e os grupos delas
+  const qtTxt = g => `${g.qt} produto${g.qt === 1 ? '' : 's'}`;
+  function linhaGrupo(g, nivel, pai){ const vis = g.produtos.filter(visivel); if (!vis.length) return '';
+    const a = agregado(g), meta = g.meta, [dc, dt] = diag(ipSim(a.sim), a.cons), r = LIN.length, gi = GREG.length; GREG.push(g);
+    const temFilhos = !!(g.filhos && g.filhos.length), aberta = temFilhos && (ABERTOS.has(g.key) || !!FILTRO || !!DG);
+    LIN.push({ t: 'g', g, pai, aberta });
+    const nomeG = g.tipo === 'lin' ? 'da linha' : 'da categoria';
+    let h = `<tr class="grp n${nivel}${g.tipo === 'lin' ? ' lin' : ''}${SELR === r ? ' on' : ''}" data-r="${r}"><td class="l"><input type="checkbox" data-selg="${gi}" ${g.produtos.every(p => p.sel) ? 'checked' : ''}> ${temFilhos ? `<span class="car">${aberta ? '▾' : '▸'}</span>` : '<span class="car"></span>'}${g.tipo === 'lin' && !g.nome ? 'Sem linha' : esc(g.nome)} <small class="qt">${qtTxt(g)}</small></td>
+      <td>R$ ${nf0.format(a.venda)}</td><td>${brl(a.lucro_ant)}</td><td>${pc(a.mg_ant)}</td><td>${pc(meta)}</td><td>${pc(g.mg_merc != null ? g.mg_merc : a.mg_merc)}</td><td>${pc(a.obj)}</td><td>${pc(a.min)}</td><td>${pc(a.max)}</td>
+      <td>${inpG(gi, 's_obj', nomeG)}</td><td>${inpG(gi, 's_min', nomeG)}</td><td>${inpG(gi, 's_max', nomeG)}</td><td>–</td><td>–</td>
+      ${simCel(a.sim, a.lucro_ant, a.calc)}<td>${pc(mgSim(a.sim))}</td><td>${isFinite(ipSim(a.sim)) ? nf1.format(ipSim(a.sim) * 100) : '–'}</td>
+      <td class="l"><span class="dg ${dc}" title="Com as sugestões, realiza ${mgSim(a.sim) == null ? '–' : nf1.format(mgSim(a.sim)) + '%'} de margem (meta ${meta == null ? '–' : nf1.format(meta) + '%'}), com o volume dos últimos 30 dias.">${dt}</span></td></tr>`;
+    if (aberta) for (const f of g.filhos) h += f.tipo === 'prod' ? linhaProd(f.p, nivel + 1, r) : linhaGrupo(f, nivel + 1, r);
     return h; }
+  function linhaProd(p, nivel, pai){ if (!visivel(p)) return ''; const ip = ipSim(p.sim), [d1, d2] = diag(ip, p.consist), rr = LIN.length; LIN.push({ t: 'p', p, pai });
+    const sub = MODO === 'p' || MODO === 'lp' ? `<small class="qt">${esc(MODO === 'lp' ? p.cat.nome : (p.linha || p.cat.nome))}</small>` : '';
+    return `<tr class="prod n${nivel}${SELR === rr ? ' on' : ''}" data-r="${rr}"><td class="l"><input type="checkbox" data-sel="${p.k}" ${p.sel ? 'checked' : ''}> ${esc(p.nome)}${p.cesta ? '<span class="ces">CESTA</span>' : ''} ${sub}</td>
+      <td>R$ ${nf0.format(p.venda || 0)}</td><td>${brl(p.lucro_ant)}</td><td>${pc(p.mg_ant)}</td><td>${pc(p.meta)}</td><td title="${esc(p.origem || '')}">${pc(p.mg_merc)}</td><td>${pc(p.obj)}</td><td>${pc(p.min)}</td><td>${pc(p.max)}</td>
+      <td title="Base: ${esc(p.origem || '')}, puxada para a meta até 3 pontos do mercado">${inp(p, 's_obj')}</td><td>${inp(p, 's_min')}</td><td>${inp(p, 's_max', 'mx')}</td><td>${din(precoObj(p))}</td><td>${din(precoMax(p))}</td>
+      ${simCel(p.sim || {}, p.lucro_ant, p.calc)}<td>${pc(mgSim(p.sim))}</td><td>${isFinite(ip) ? nf1.format(ip * 100) : '–'}</td>
+      <td class="l"><span class="dg ${d1}" title="Custo médio ${din(p.cu)} · preço atual ${din(p.vm)} · ${p.filiais} filial(is) · pesquisa consistente em ${nf0.format((p.consist || 0) * 100)}% do volume">${d2}</span></td></tr>`; }
+  let GRUPOS = grupos();
+  function linhas(){ LIN = []; GREG = []; let h = '';
+    for (const g of GRUPOS) h += g.tipo === 'prod' ? linhaProd(g.p, 0, -1) : linhaGrupo(g, 1, -1);
+    return h || '<tr><td class="l vaz" colspan="19">Nenhum produto com esses filtros.</td></tr>'; }
   function resumo(){ let ve = 0, va = 0, la = 0, luc = 0, rec = 0, pm = 0, mq = 0, mt = 0, mv = 0, sel = 0;
-    for (const c of CATS) { if (c.meta != null) {} for (const p of c.produtos) { const v = p.venda || 0, s = p.sim || {}; ve += v; la += p.lucro_ant || 0; if (p.mg_ant != null) va += p.mg_ant * v;
-      luc += s.luc || 0; rec += s.rec || 0; pm += s.pm || 0; mq += s.mq || 0; if (p.meta != null) { mt += p.meta * v; mv += v; } if (p.sel) sel++; } }
-    $('mk').innerHTML = `<div><span>Venda mensal</span><b>R$ ${nf0.format(ve)}</b></div><div><span>Lucro mês anterior</span><b>${brl(la)}</b></div>
-      <div><span>Margem mês anterior</span><b>${ve ? nf1.format(va / ve) + '%' : '–'}</b></div><div><span>Meta de margem</span><b>${mv ? nf1.format(mt / mv) + '%' : '–'}</b></div>
-      <div><span>Lucro com as sugestões</span><b>${brl(luc)}</b></div><div><span>Ganho de lucro</span><b>${ganho(luc - la)}</b></div>
-      <div><span>Margem com as sugestões</span><b>${rec ? nf1.format(luc / rec * 100) + '%' : '–'}</b></div><div><span>IP com as sugestões</span><b>${mq ? nf1.format(pm / mq * 100) : '–'}</b></div>`;
-    $('env').disabled = !sel; $('env').textContent = sel ? `Enviar ${sel} sugestão(ões) para aprovação` : 'Marque produtos para enviar'; }
-  function render(){ const sc = $('tab'), y = sc ? sc.scrollTop : 0; $('corpo').innerHTML = linhas(); resumo(); if (sc) sc.scrollTop = y; }
-  document.getElementById('root').innerHTML = `<div id="app"><div class="mtopo"><div><h1>Revisão de <b>margem</b></h1><small>${esc(A.escopo)} · base de ${esc(A.atualizado)} · lucro e margem do mês anterior = loja, mesmos dias do mês anterior · simulação com o volume dos últimos 30 dias</small></div><div class="mk" id="mk"></div></div>
-    <div class="mbar"><input id="q" placeholder="Buscar produto"><button class="mchip on" data-dg="">Todos</button><button class="mchip" data-dg="ok">Dentro da faixa</button>
+    for (const p of PRODS) { const v = p.venda || 0, s = p.sim || {}; ve += v; la += p.lucro_ant || 0; if (p.mg_ant != null) va += p.mg_ant * v;
+      luc += s.luc || 0; rec += s.rec || 0; pm += s.pm || 0; mq += s.mq || 0; if (p.meta != null) { mt += p.meta * v; mv += v; } if (p.sel) sel++; }
+    const meta = mv ? mt / mv : null, mgS = rec ? luc / rec * 100 : null, g = luc - la;
+    const dif = mgS != null && meta != null ? mgS - meta : null;
+    const K = [['Venda mensal', `R$ ${nf0.format(ve)}`, `${nf0.format(PRODS.length)} produtos`],
+      ['Lucro mês anterior', brl(la), 'loja, mesmos dias'],
+      ['Margem mês anterior', ve ? nf1.format(va / ve) + '%' : '–', 'loja'],
+      ['Meta de margem', meta != null ? nf1.format(meta) + '%' : '–', 'meta do mês'],
+      ['Lucro com as sugestões', brl(luc), 'volume dos últimos 30 dias'],
+      ['Margem com as sugestões', mgS != null ? nf1.format(mgS) + '%' : '–', dif == null ? 'sem meta' : `<i class="${dif >= 0 ? 'pos' : 'neg'}">${dif >= 0 ? '+' : '−'}${nf1.format(Math.abs(dif))} p.p. da meta</i>`],
+      ['IP com as sugestões', mq ? nf1.format(pm / mq * 100) : '–', `faixa ${nf1.format(FX[0] * 100)} a ${nf1.format(FX[1] * 100)}`],
+      ['Ganho de lucro', ganho(g), 'contra o mês anterior']];
+    $('mk').innerHTML = K.map(([t, v, sb], k) => `<div class="pc${k === K.length - 1 ? ' saldo ' + (g > 0.5 ? 'sp' : g < -0.5 ? 'sn' : 's0') : ''}"><span>${t}</span><b>${v}</b>${sb.startsWith('<i') ? sb : `<i>${sb}</i>`}</div>`).join('');
+    $('env').disabled = !sel; $('env').textContent = sel ? `Enviar ${sel} sugest${sel === 1 ? 'ão' : 'ões'}` : 'Marque produtos para enviar'; }
+  function render(){ const sc = $('tab'), y = sc ? sc.scrollTop : 0, x = sc ? sc.scrollLeft : 0; $('corpo').innerHTML = linhas(); resumo(); if (sc) { sc.scrollTop = y; sc.scrollLeft = x; }
+    const tem = GRUPOS.some(g => g.filhos && g.filhos.length); $('abrir').style.display = tem ? '' : 'none';
+    $('abrir').textContent = tem && GRUPOS.every(g => !g.filhos || ABERTOS.has(g.key)) ? 'Fechar todas' : 'Abrir todas'; }
+  const SVGF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  const SVGX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>';
+  document.getElementById('root').innerHTML = `<div id="app">
+    <header class="mtopo"><div class="marca"><h1>Revisão de margem</h1><small title="Lucro e margem do mês anterior = loja, nos mesmos dias do mês anterior. Simulação com o volume dos últimos 30 dias.">${esc(A.escopo)} · base de ${esc(A.atualizado)}</small></div>
+      <div class="macoes"><button class="mbt" id="bFiltro">${SVGF}<span class="lb">Filtros</span></button><button class="mbt" id="ext">${SVGX}<span>Extrair</span></button><button class="menv" id="env" disabled>Marque produtos para enviar</button></div></header>
+    <div class="placar" id="mk"></div>
+    <div class="mbar"><input id="q" placeholder="Buscar produto ou linha"><div class="mseg" id="modo" role="group" aria-label="Ver por">${MODOS.map(([k, t]) => `<button data-modo="${k}" class="${k === MODO ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <span class="msep"></span><button class="mchip on" data-dg="">Todos</button><button class="mchip" data-dg="ok">Dentro da faixa</button>
       <button class="mchip" data-dg="cr">Zona crítica</button><button class="mchip" data-dg="at">Zona de atenção</button><button class="mchip" data-dg="in">Falta consistência</button>
-      <button class="mchip" id="abrir">Abrir todas</button><button class="mchip mext" id="ext">Extrair</button><button class="menv" id="env" disabled>Marque produtos para enviar</button></div>
-    <div class="mtab" id="tab" tabindex="0"><table><thead><tr><th class="l">Categoria / produto</th><th>Venda mensal</th><th>Lucro mês ant.</th><th>Margem mês ant. (loja)</th><th>Meta de margem</th><th>Margem de mercado</th>
+      <button class="mchip mabr" id="abrir">Abrir todas</button></div>
+    <div class="mtab" id="tab" tabindex="0"><table><thead><tr><th class="l" id="thNome">${MODOS.find(x => x[0] === MODO)[1]}</th><th>Venda mensal</th><th>Lucro mês ant.</th><th>Margem mês ant. (loja)</th><th>Meta de margem</th><th>Margem de mercado</th>
       <th>Margem objetiva</th><th>Margem mínima</th><th>Margem máxima</th><th class="sug">Sugestão objetiva</th><th class="sug">Sugestão mínima</th><th class="sug">Sugestão máxima</th>
       <th>Preço objetivo</th><th>Preço máximo</th><th>Lucro simulado</th><th>Ganho de lucro</th><th>Margem simulada</th><th>IP simulado</th><th class="l">Diagnóstico</th></tr></thead><tbody id="corpo"></tbody></table></div>
     <div class="mmod" id="mod"></div><div id="mtoast"></div></div>`;
@@ -3862,29 +3937,44 @@ function montar(A){
   try { on(window.parent, 'ps-mg', receber); } catch (e) {}
   on($('corpo'), 'change', e => { const t = e.target;
     if (t.dataset.sel) { acharP(t.dataset.sel).sel = t.checked; render(); return; }
-    if (t.dataset.selcat) { CATS[+t.dataset.selcat].produtos.forEach(p => p.sel = t.checked); render(); return; }
+    if (t.dataset.selg) { GREG[+t.dataset.selg].produtos.forEach(p => p.sel = t.checked); render(); return; }
     if (t.dataset.c && t.dataset.k) { const p = acharP(t.dataset.k); ajustar(p, t.dataset.c, num(t.value)); p.sel = true; resimular([p]); return; }
-    if (t.dataset.c && t.dataset.cat) { const c = CATS[+t.dataset.cat], v = num(t.value); if (v == null) return;
-      for (const p of c.produtos) { if (t.dataset.c === 's_obj' && p.cesta) continue; ajustar(p, t.dataset.c, v); p.sel = true; }
-      c.aberta = true; resimular(c.produtos); toast(t.dataset.c === 's_obj' ? 'Objetiva aplicada aos itens não cesta da categoria' : 'Aplicado a todos os produtos da categoria'); } });
-  /* linha selecionada, como na PriceMetrics: clique marca; setas ↑ ↓ andam; → abre e ← fecha a categoria; Enter abre/fecha */
+    if (t.dataset.c && t.dataset.g) { const g = GREG[+t.dataset.g], v = num(t.value); if (v == null) return;
+      for (const p of g.produtos) { if (t.dataset.c === 's_obj' && p.cesta) continue; ajustar(p, t.dataset.c, v); p.sel = true; }
+      if (g.key) ABERTOS.add(g.key); resimular(g.produtos);
+      const qual = g.tipo === 'lin' ? 'da linha' : 'da categoria';
+      toast(t.dataset.c === 's_obj' ? `Objetiva aplicada aos itens não cesta ${qual}` : `Aplicado a todos os produtos ${qual}`); } });
+  /* linha selecionada, como na PriceMetrics: clique marca; setas ↑ ↓ andam; → abre e ← fecha o grupo; Enter abre/fecha */
   function selecionar(r, rolar = true){ if (r < 0 || r >= LIN.length) return; SELR = r;
     $('corpo').querySelectorAll('tr.on').forEach(x => x.classList.remove('on'));
     const tr = $('corpo').querySelector(`tr[data-r="${r}"]`); if (tr) { tr.classList.add('on'); if (rolar) tr.scrollIntoView({ block: 'nearest' }); } }
-  function alternar(r, abrir){ const l = LIN[r]; if (!l) return; const c = l.t === 'c' ? l.c : CATS.find(x => x.produtos.includes(l.p)); if (!c) return;
-    const novo = abrir == null ? !c.aberta : abrir; if (c.aberta === novo) return; c.aberta = novo; render();
-    const idx = LIN.findIndex(x => x.t === 'c' && x.c === c); selecionar(idx); }
+  function alternar(r, abrir){ let l = LIN[r]; if (!l) return;
+    if (l.t !== 'g' || !(l.g.filhos && l.g.filhos.length)) { if (abrir === false && l.pai >= 0) { r = l.pai; l = LIN[r]; } else return; }
+    const g = l.g, novo = abrir == null ? !ABERTOS.has(g.key) : abrir; if (ABERTOS.has(g.key) === novo) { selecionar(r); return; }
+    novo ? ABERTOS.add(g.key) : ABERTOS.delete(g.key); render(); selecionar(LIN.findIndex(x => x.t === 'g' && x.g.key === g.key)); }
   on($('corpo'), 'click', e => { if (e.target.tagName === 'INPUT') { const tr = e.target.closest('tr'); if (tr) selecionar(+tr.dataset.r, false); return; }
-    const tr = e.target.closest('tr'); if (!tr) return; const r = +tr.dataset.r; if (tr.classList.contains('cat')) { selecionar(r, false); alternar(r); } else selecionar(r, false);
+    const tr = e.target.closest('tr[data-r]'); if (!tr) return; const r = +tr.dataset.r; selecionar(r, false); if (tr.classList.contains('grp')) alternar(r);
     $('tab').focus({ preventScroll: true }); });
   on(document, 'keydown', e => { if (e.target.tagName === 'INPUT' && e.target.id === 'q') return;
     const emCampo = e.target.tagName === 'INPUT';
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (emCampo) e.target.blur(); selecionar(Math.max(0, Math.min(LIN.length - 1, (SELR < 0 ? -1 : SELR) + (e.key === 'ArrowDown' ? 1 : -1)))); }
     else if (!emCampo && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && SELR >= 0) { e.preventDefault(); alternar(SELR, e.key === 'ArrowRight'); }
     else if (!emCampo && e.key === 'Enter' && SELR >= 0) { e.preventDefault(); alternar(SELR); } });
-  on($('q'), 'input', e => { FILTRO = e.target.value.trim().toLowerCase(); if (FILTRO) CATS.forEach(c => c.aberta = true); SELR = -1; render(); });
-  document.querySelectorAll('[data-dg]').forEach(b => on(b, 'click', () => { DG = b.dataset.dg; document.querySelectorAll('[data-dg]').forEach(x => x.classList.toggle('on', x === b)); if (DG) CATS.forEach(c => c.aberta = true); SELR = -1; render(); }));
-  on($('abrir'), 'click', () => { const abrir = !CATS.every(c => c.aberta); CATS.forEach(c => c.aberta = abrir); $('abrir').textContent = abrir ? 'Fechar todas' : 'Abrir todas'; SELR = -1; render(); });
+  on($('q'), 'input', e => { FILTRO = e.target.value.trim().toLowerCase(); SELR = -1; render(); });
+  document.querySelectorAll('[data-dg]').forEach(b => on(b, 'click', () => { DG = b.dataset.dg; document.querySelectorAll('[data-dg]').forEach(x => x.classList.toggle('on', x === b)); SELR = -1; render(); }));
+  on($('modo'), 'click', e => { const b = e.target.closest('[data-modo]'); if (!b || b.dataset.modo === MODO) return; MODO = b.dataset.modo;
+    try { localStorage.setItem('ps_mg_modo', MODO); } catch (x) {}
+    $('modo').querySelectorAll('[data-modo]').forEach(x => x.classList.toggle('on', x === b)); $('thNome').textContent = MODOS.find(x => x[0] === MODO)[1];
+    GRUPOS = grupos(); SELR = -1; $('tab').scrollTop = 0; render(); });
+  on($('abrir'), 'click', () => { const comF = GRUPOS.filter(g => g.filhos && g.filhos.length), abrir = !comF.every(g => ABERTOS.has(g.key));
+    if (abrir) comF.forEach(g => { ABERTOS.add(g.key); (g.filhos || []).forEach(f => f.key && f.filhos && ABERTOS.add(f.key)); }); else ABERTOS.clear(); SELR = -1; render(); });
+  /* Filtros: o botão desta barra abre a gaveta de filtros do site (o botão do site sai da tela, como na PriceMetrics) */
+  const gaveta = () => { try { const pai = window.parent.document; return pai.querySelector('.st-key-mg_topo [data-testid="stPopoverButton"]') || pai.querySelector('.st-key-mg_topo button'); } catch (e) { return null; } };
+  on($('bFiltro'), 'click', () => { const b = gaveta(); if (b) { if (b.getAttribute('aria-expanded') !== 'true') b.click(); } else toast('Não encontrei os filtros: recarregue a página'); });
+  try { window.parent.document.documentElement.classList.add('ps-mg-filtro'); } catch (e) {}
+  const rotFiltro = () => { const b = gaveta(); if (!b) return; const md = b.querySelector('[data-testid="stMarkdownContainer"]'), t = ((md || b).innerText || '').replace(/filter_list|expand_more|expand_less/g, '').trim(), lb = $('bFiltro').querySelector('.lb');
+    if (t && lb.textContent !== t) { lb.textContent = t; $('bFiltro').title = t; } };
+  rotFiltro(); const tRot = setInterval(rotFiltro, 1500); CTL.signal.addEventListener('abort', () => clearInterval(tRot));
 
   /* EXTRAÇÃO (09/12/2026): CONSOLIDADO e IMPORTAÇÃO (formato da macro), por LINHA (escalonada) ou por PRODUTO, com as margens da tela.
      Por linha: SS = objetiva, SE = +2, PS = +4 (mínima e máxima iguais); nova margem da linha = a menor dos produtos; atual =
@@ -4472,6 +4562,8 @@ return montar;
     document.getElementById('css-market').media = app === 'market' ? 'all' : 'not all';
     document.getElementById('css-home').media = app === 'home' ? 'all' : 'not all';
     document.getElementById('css-margem').media = app === 'margem' ? 'all' : 'not all';
+    /* botão Atualizar dos administradores fica fixo no canto de cima do site: o topo da tela abre espaço para ele */
+    try { document.body.classList.toggle('com-atual', !!window.parent.document.querySelector('.st-key-ps_atualizar')); } catch (e) {}
     let carr = document.getElementById('ps-carr');
     if (!carr) { carr = document.createElement('div'); carr.id = 'ps-carr'; carr.innerHTML = '<div class="pc-anel"></div><div class="pc-volta"></div><div class="pc-nucleo"></div><span>Carregando</span>'; document.body.appendChild(carr); }
     carr.className = 'on';
