@@ -89,6 +89,9 @@ def importar(df: pd.DataFrame, progresso=None) -> dict:
         up.dimensao.clear()
     except Exception:
         pass
+    _atributos.clear()                       # SECAOPRICE e estratégia novas valem na hora
+    from core import fotografia
+    fotografia.mudou()
     return {"inseridos": ins, "atualizados": upd, "ignorados": ign, "total": total}
 
 

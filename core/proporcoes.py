@@ -114,6 +114,7 @@ def salvar(df: pd.DataFrame, progresso=None) -> dict:
                 if progresso and n % 50 == 0:
                     progresso(n / len(registros))
     carregar.clear()
+    from core import fotografia; fotografia.mudou()
     return {"salvas": salvas, "fora_da_dim": max(0, len(novo) - salvas), "enviadas": int(len(novo)),
             "substituidas": int(len(antes) - len(mantidos)) if len(antes) else 0, "mantidas": int(len(mantidos)), "total": int(len(completo)),
             "linhas": gravadas_linha}

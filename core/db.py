@@ -218,7 +218,9 @@ def buscar_usuario(login: str) -> dict | None:
     return dados[0] if dados else None
 
 
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
 def pendentes() -> list[dict]:
+    """Pedidos de acesso: guardados no servidor, relidos quando alguém pede acesso ou o administrador decide."""
     return sb().table("usuarios").select("usuario, nome").eq("status", "Pendente").execute().data or []
 
 
@@ -241,16 +243,13 @@ _CAMPOS_PRESENCA = {"ultimo_acesso", "ultima_atividade", "acessos_dia", "acessos
 
 def atualizar_usuario(login: str, campos: dict) -> None:
     sb().table("usuarios").update(campos).eq("usuario", login).execute()
-    if set(campos) - _CAMPOS_PRESENCA:          # mudou cadastro/permissão: a lista guardada do chat é refeita
-        try:
-            from core import chat
-            chat.usuarios.clear()
-        except Exception:
-            pass
+    if set(campos) - _CAMPOS_PRESENCA:          # mudou cadastro/status: a lista de pedidos de acesso é refeita
+        pendentes.clear()
 
 
 def inserir_usuario(registro: dict) -> None:
     sb().table("usuarios").insert(registro).execute()
+    pendentes.clear()
 
 
 # ---------------------------------------------------------------- clusters

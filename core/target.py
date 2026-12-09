@@ -28,6 +28,11 @@ import streamlit as st
 
 from core import db
 
+
+def _foto() -> None:
+    from core import fotografia
+    fotografia.mudou()
+
 TABELA, FLAGS = "precos_target", "target_flags"
 VIGENCIA_DIAS = 35
 FUSO = dt.timezone(dt.timedelta(hours=-3))
@@ -102,7 +107,7 @@ def salvar(df: pd.DataFrame, enviado_por: str, aprovado_por: str) -> dict:
         except Exception:                       # bloco 22 ainda não rodado (sem a coluna programado_em)
             db.sb().table(TABELA).upsert([{c: v for c, v in r.items() if c not in ("programado_em", "programado_por")} for r in regs[k:k + 2000]],
                                          on_conflict="filial,produto").execute()
-    vigentes.clear()
+    vigentes.clear(); _foto()
     return {"linhas": len(regs), "ate": ate}
 
 
@@ -220,7 +225,7 @@ def marcar(nivel: str, valor: str, marcado: bool, usuario: str, descendentes: bo
             if m and nv in ("categoria", "fornecedor") and nv != nivel and vl.startswith(valor + "|"):
                 linhas.append({"nivel": nv, "valor": vl, "marcado": False, "atualizado_por": usuario, "atualizado_em": agora})
     db.sb().table(FLAGS).upsert(linhas, on_conflict="nivel,valor").execute()
-    flags.clear()
+    flags.clear(); _foto()
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -346,5 +351,5 @@ def marcar_programados(pares: list, usuario: str) -> int:
             r = (db.sb().table(TABELA).update({"programado_em": agora, "programado_por": usuario})
                  .eq("filial", f).in_("produto", ps[k:k + 400]).is_("programado_em", "null").execute())
             n += len(r.data or [])
-    vigentes.clear()
+    vigentes.clear(); _foto()
     return n

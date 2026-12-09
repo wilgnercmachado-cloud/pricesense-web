@@ -159,9 +159,10 @@ if not LOCAL:
     presenca.pulso()
 
 if admin_on and pagina.url_path != "admin" and not LOCAL:
-    @st.fragment(run_every="300s" if trafego.economia() else "60s")
+    @st.fragment
     def _aviso_solicitacoes() -> None:
-        """Pop-up para administradores quando chegam pedidos de acesso (verifica a cada 30 s)."""
+        """Pop-up para administradores com pedidos de acesso e uploads aguardando aprovação. Não confere sozinho de tempos
+        em tempos: os pedidos ficam guardados no servidor e são relidos quando alguém pede/envia ou no botão Atualizar."""
         try:
             from core import aprovacoes as ap
             fila = db.pendentes() + [{"nome": f"{x.get('usuario')} enviou {ap.TIPOS.get(x.get('tipo'), 'um arquivo')}", "usuario": x.get("usuario"), "_up": 1}
@@ -187,7 +188,7 @@ if admin_on and pagina.url_path != "admin" and not LOCAL:
     _aviso_solicitacoes()
 
 
-@st.fragment(run_every="180s" if trafego.economia() else "60s")
+@st.fragment
 def _notificacoes() -> None:
     """Notificações: pop-up que some sozinho em ~7 s e sininho no topo com o histórico (sugestões, respostas do Pricing, chat)."""
     import datetime as _dt
@@ -238,125 +239,33 @@ if not LOCAL:
     _notificacoes()
 
 
-@st.fragment(run_every="120s" if trafego.economia() else "30s")
-def _chat() -> None:
-    """Chat flutuante (canal público por estado e privados), em todas as telas, com print anexado."""
-    import datetime as _dt
-    import hashlib as _hl
-    import re as _re
-    from core import chat
-    login = st.session_state.get("usuario_login", "")
-    try:
-        from views.regular import estados_atuacao
-        todos = estados_atuacao()
-    except Exception:
-        todos = []
-    eu = next((u for u in chat.usuarios() if u["usuario"] == login), None)
-    if not eu:
-        return
-    lista = chat.canais(eu, todos)
-    if not lista:
-        return
-    lidos, rec = chat.leituras(login), chat.recentes([c for c, _ in lista])
-    nao = {}
-    for m in rec:
-        if m["autor"] != login and str(m["criado_em"]) > str(lidos.get(m["canal"], "")):
-            nao[m["canal"]] = nao.get(m["canal"], 0) + 1
-    total = sum(nao.values())
-    fuso = _dt.timezone(_dt.timedelta(hours=-3))
-    hoje = _dt.datetime.now(fuso).date()
-    paleta = ["#2D4BFF", "#7A3FD1", "#0EA5A4", "#E0567A", "#F59E0B", "#16A34A", "#0284C7", "#DB2777"]
-    cor = lambda u: paleta[int(_hl.md5(str(u).encode()).hexdigest(), 16) % len(paleta)]
-    iniciais = lambda n: "".join(p[0] for p in str(n or "?").split()[:2]).upper()
-    pessoas = {u["usuario"]: u for u in chat.usuarios()}
+# Atualizar (só administradores, canto superior direito): busca pedidos e notificações novos na hora.
+if admin_on and not LOCAL:
+    with st.container(key="ps_atualizar"):
+        if st.button("", icon=":material/refresh:", type="tertiary", key="ps_atualizar_btn",
+                     help="Atualizar: buscar pedidos de acesso, uploads aguardando aprovação e notificações novos"):
+            from core import aprovacoes as _ap, notificacoes as _nt, reports as _rp
+            db.pendentes.clear(); _ap.pendentes.clear(); _nt.recentes.clear(); _rp.listar.clear()
+            st.session_state.pop("_aviso_dispensado", None)
+            st.rerun()
 
-    with st.container(key="ps_chat"):
-        with st.popover(f"{total}" if total else "", icon=":material/forum:", help="Chat da equipe"):
-            rotulos = {c: r + (f"  •  {nao[c]} nova(s)" if nao.get(c) else "") for c, r in lista}
-            atual = st.session_state.get("chat_canal")
-            if atual not in rotulos:
-                atual = max(rotulos, key=lambda c: (nao.get(c, 0), c.startswith("uf:")))
-            # cabeçalho: título, canal atual e quem participa
-            if atual.startswith("uf:"):
-                uf = atual[3:]
-                membros = [u for u in chat.usuarios() if uf in chat.estados_de(u, todos)]
-                tit, sub = f"Público {uf}", f"{len(membros)} participantes do estado"
-                ava = "".join(f"<i style='background:{cor(u['usuario'])}' title='{ui.esc(u.get('nome') or u['usuario'])}'>{iniciais(u.get('nome') or u['usuario'])}</i>"
-                              for u in membros[:5])
-            else:
-                outro = [x for x in atual[3:].split("|") if x != login]
-                o = pessoas.get(outro[0], {}) if outro else {}
-                tit, sub = o.get("nome") or (outro[0] if outro else "Conversa"), (o.get("cargo") or "Conversa privada")
-                ava = f"<i style='background:{cor(o.get('usuario'))}'>{iniciais(o.get('nome') or o.get('usuario'))}</i>"
-            st.html(f"""<div class='ps-chat-hd'><div class='ps-chat-ic'><span>forum</span></div>
-              <div class='ps-chat-tt'><b>{ui.esc(tit)}</b><span><i class='ps-live'></i>{ui.esc(sub)}</span></div><div class='ps-chat-av'>{ava}</div></div>""")
-            canal = st.selectbox("Conversa", list(rotulos), index=list(rotulos).index(atual), format_func=lambda c: rotulos[c],
-                                 key="chat_sel", label_visibility="collapsed",
-                                 on_change=lambda: chat.marcar_lido(login, st.session_state.chat_sel))     # abrir a conversa marca como lida
-            st.session_state.chat_canal = canal
-            # mensagens: agrupadas por dia, com avatar, menções destacadas, prints na conversa e arquivos para baixar
-            marca = max((str(m["criado_em"]) for m in rec if m["canal"] == canal), default="")
-            msgs, dia_ant = chat.mensagens(canal, marca=marca), None
-            tam = lambda b: f"{b / 1024:,.0f} KB".replace(",", ".") if b < 1024 * 1024 else f"{b / 1024 / 1024:,.1f} MB".replace(".", ",")
-            with st.container(height=340, key="ps_chat_msgs"):
-                if not msgs:
-                    st.html("<div class='ps-msg-vazio'><b>Nenhuma mensagem ainda</b>Comece a conversa: use @nome para marcar alguém, cole um print (Ctrl + V) ou anexe arquivos.</div>")
-                for m in msgs:
-                    try:
-                        t = _dt.datetime.fromisoformat(str(m["criado_em"]).replace("Z", "+00:00")).astimezone(fuso)
-                    except Exception:
-                        t = _dt.datetime.now(fuso)
-                    topo = ""
-                    if t.date() != dia_ant:
-                        dia_ant = t.date()
-                        rot = "Hoje" if dia_ant == hoje else "Ontem" if (hoje - dia_ant).days == 1 else dia_ant.strftime("%d/%m/%Y")
-                        topo = f"<div class='ps-dia'><span>{rot}</span></div>"
-                    meu = m["autor"] == login
-                    nome = m.get("autor_nome") or m["autor"]
-                    arqs = m.get("arquivos") or []
-                    texto = m.get("texto") or ""
-                    if arqs and texto.startswith("[") and texto.endswith("]"):
-                        texto = ""
-                    texto = _re.sub(r"(@[\wÀ-ÿ.\-]+)", r"<b class='ps-mencao'>\1</b>", ui.esc(texto)).replace("\n", "<br>")
-                    imgs = "".join(f"<details class='ps-anexo'><summary><img src='{a['previa']}' alt='print'><span class='ps-zoom'>ampliar</span></summary></details>"
-                                   for a in arqs if a.get("previa"))
-                    if m.get("anexo"):
-                        imgs += f"<details class='ps-anexo'><summary><img src='{m['anexo']}' alt='print'><span class='ps-zoom'>ampliar</span></summary></details>"
-                    docs = "".join(f"<div class='ps-arq'><i>{ui.esc(a['nome'].rsplit('.', 1)[-1][:4].upper())}</i><span><b>{ui.esc(a['nome'])}</b><small>{tam(int(a.get('tamanho') or 0))}</small></span></div>"
-                                   for a in arqs)
-                    ava = "" if meu else f"<i class='ps-ava' style='background:{cor(m['autor'])}'>{iniciais(nome)}</i>"
-                    st.html(f"{topo}<div class='ps-linha{' eu' if meu else ''}'>{ava}<div class='ps-msg{' eu' if meu else ''}'>"
-                            f"{'' if meu else f'<em>{ui.esc(nome)}</em>'}{imgs}{f'<p>{texto}</p>' if texto else ''}{docs}"
-                            f"<small>{t.strftime('%H:%M')}</small></div></div>")
-                    for k, a in enumerate(arqs):                      # baixar no tamanho original: o navegador salva onde o usuário escolher
-                        st.download_button(f"Baixar {a['nome']}", data=lambda c=a["caminho"]: chat.baixar(c), file_name=a["nome"],
-                                           mime=a.get("tipo") or "application/octet-stream", key=f"chat_dl_{m['id']}_{k}", icon=":material/download:",
-                                           on_click="ignore", type="tertiary")
-            # anexos: Ctrl + V cola o print direto no campo de anexo (script do site); também dá para arrastar ou escolher arquivos
-            with st.form("chat_form", clear_on_submit=True, border=False):
-                anexos = st.file_uploader("Anexar arquivos", type=list(chat.TIPOS_ACEITOS), accept_multiple_files=True, key="chat_anexo",
-                                          label_visibility="collapsed")
-                c1, c2 = st.columns([6, 1], vertical_alignment="bottom")
-                texto = c1.text_input("Mensagem", placeholder="Escreva uma mensagem... (@nome para marcar)", label_visibility="collapsed")
-                if c2.form_submit_button("", icon=":material/send:", type="primary", width="stretch") and (texto.strip() or anexos):
-                    try:
-                        lista = [{"nome": a.name, "tipo": a.type or "", "bytes": a.getvalue()} for a in (anexos or [])]
-                        chat.enviar(canal, eu, texto, todos, arquivos=lista)
-                        _rerun_fragmento()
-                    except Exception as exc:
-                        st.session_state.chat_erro = str(exc)[:300]
-            if st.session_state.get("chat_erro"):
-                st.error("A mensagem não foi gravada. Confira no Supabase se as tabelas do chat existem "
-                         "(blocos 16 e 16b do supabase/migrations.sql).", icon=":material/error:")
-                st.caption(f"Detalhe técnico: {st.session_state.chat_erro}")
-                if st.button("Fechar aviso", key="chat_erro_ok"):
-                    st.session_state.pop("chat_erro", None); _rerun_fragmento()
-            # a janela do chat é desenhada mesmo fechada: a conversa só conta como lida quando o usuário age nela
-            if nao.get(canal) and st.button(f"Marcar {nao[canal]} mensagem(ns) como lida(s)", key="chat_lido", width="stretch", icon=":material/done_all:"):
-                chat.marcar_lido(login, canal); _rerun_fragmento()
 
-CHAT_LIGADO = False         # chat desligado em 25/11/2026 a pedido do time (consumo do banco); True volta o chat
-if CHAT_LIGADO and not LOCAL:
-    _chat()
+# Fotografia dos dados: o site não consulta o banco de tempos em tempos. Esta conferência olha só um número guardado na
+# memória do servidor (sem ir ao banco): quando alguém sobe uma base nova, todas as telas abertas refazem sozinhas.
+from core import fotografia as _foto
+st.session_state._foto_v = _foto.versao()          # a execução completa já usa a fotografia atual
+
+
+@st.fragment(run_every="60s")
+def _vigia_fotografia() -> None:
+    v = _foto.versao()
+    vista = st.session_state.get("_foto_v", v)
+    if v != vista:
+        st.session_state._foto_v = v
+        st.rerun(scope="app")
+
+
+if not LOCAL:
+    _vigia_fotografia()
 
 pagina.run()

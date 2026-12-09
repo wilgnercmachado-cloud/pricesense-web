@@ -6,6 +6,8 @@ import gzip
 import io
 import uuid
 
+import streamlit as st
+
 from core import db
 
 TIPOS = {"profimetrics": "Regras de margem (Profimetrics)", "proporcoes": "Base PROP% (proporcionais)", "trava": "Trava mínima (acordo)", "parametros": "Regra de Negócio (formato, curvas e delta)", "universo_pp": "Universo PP (Primeiro Preço)",
@@ -19,9 +21,11 @@ def enviar(tipo: str, usuario: str, nome_arquivo: str, conteudo: bytes, resumo: 
     db.sb().storage.from_("relatorios").upload(caminho, gzip.compress(conteudo, 6), {"content-type": "application/gzip", "upsert": "true"})
     db.sb().table("aprovacoes_upload").insert({"id": ident, "tipo": tipo, "usuario": usuario, "nome_arquivo": nome_arquivo,
                                                "caminho": caminho, "resumo": resumo, "status": "pendente"}).execute()
+    pendentes.clear()
     return ident
 
 
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
 def pendentes() -> list[dict]:
     try:
         return db.sb().table("aprovacoes_upload").select("*").eq("status", "pendente").order("criado_em").execute().data or []
@@ -40,6 +44,7 @@ def meus(usuario: str) -> list[dict]:
 def _decidir(ident: str, status: str, admin: str, obs: str = "") -> None:
     db.sb().table("aprovacoes_upload").update({"status": status, "decidido_por": admin, "observacao": obs,
                                                "decidido_em": dt.datetime.now(dt.timezone.utc).isoformat()}).eq("id", ident).execute()
+    pendentes.clear()
 
 
 def conteudo(pedido: dict) -> bytes:

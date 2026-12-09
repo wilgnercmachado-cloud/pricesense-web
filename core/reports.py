@@ -41,6 +41,7 @@ def listar() -> list[dict]:
 
 def limpar_cache() -> None:
     listar.clear()
+    from core import fotografia; fotografia.mudou()
 
 
 def buscar(rid: str) -> dict | None:

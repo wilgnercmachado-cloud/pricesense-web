@@ -84,12 +84,14 @@ def salvar(df: pd.DataFrame, usuario: str) -> dict:
     with ThreadPoolExecutor(max_workers=4) as ex:
         list(ex.map(lambda l: db.sb().table(TABELA).upsert(l, on_conflict="filial,produto").execute(), lotes))
     carregar.clear()
+    from core import fotografia; fotografia.mudou()
     return {"linhas": len(regs)}
 
 
 def limpar() -> None:
     db.sb().table(TABELA).delete().gt("filial", -1).execute()
     carregar.clear()
+    from core import fotografia; fotografia.mudou()
 
 
 @st.cache_data(ttl=12 * 3600, show_spinner=False)     # só muda pelo envio no site, que limpa o cache

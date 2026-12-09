@@ -186,6 +186,7 @@ def salvar(lido: dict, base: str, usuario: str) -> dict:
                         nomes=np.frombuffer(json.dumps({str(k): v for k, v in lido["nomes"].items()}).encode(), dtype=np.uint8))
     db.sb().storage.from_(BUCKET).upload(_caminho(usuario), buf.getvalue(), {"content-type": "application/gzip", "upsert": "true"})
     _lista.clear(); _somar.clear()
+    from core import fotografia; fotografia.mudou()
     return meta
 
 
@@ -194,6 +195,8 @@ def remover(usuario: str) -> None:
         db.sb().storage.from_(BUCKET).remove([_caminho(usuario)])
     finally:
         _lista.clear(); _somar.clear()
+        from core import fotografia; fotografia.mudou()
+    from core import fotografia; fotografia.mudou()
 
 
 @st.cache_data(ttl=60, show_spinner=False)

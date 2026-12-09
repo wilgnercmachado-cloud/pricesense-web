@@ -787,18 +787,16 @@ def _botao_pp(df: pd.DataFrame) -> None:
 
 
 def _target_versao() -> str:
-    from core import target as tg
-    return tg.versao()
-
-
-@st.fragment(run_every="60s")
-def _vigia_target(versao_tela: str) -> None:
-    """Preço target aprovado vale na hora: se a versão mudar (aprovação, nova flag), a PriceMetrics é refeita — inclusive ao vivo
-    (os ajustes do analista ficam salvos no navegador e voltam sozinhos)."""
-    from core import target as tg
-    if tg.versao() != versao_tela:              # só a assinatura leve; a tabela é relida apenas quando mudou
-        tg.vigentes.clear(); tg.flags.clear()
-        st.rerun(scope="app")
+    """Assinatura do preço target SEM ir ao banco: os targets e as flags vêm da fotografia guardada no servidor, que só
+    troca quando há aprovação, flag ou programação nova (core/fotografia.py)."""
+    from core import fotografia, target as tg
+    import datetime as _dt
+    try:
+        t, fl = tg.vigentes(), tg.flags()
+        assin = f"{len(t)}:{t['importado_em'].astype(str).max() if len(t) else ''}:{sum(1 for v in fl.values() if v)}:{int(t['programado_em'].notna().sum()) if len(t) else 0}"
+    except Exception:
+        assin = "?"
+    return f"{_dt.date.today().isoformat()}:{fotografia.versao()}:{assin}"
 
 
 def _target(df: pd.DataFrame | None) -> None:
@@ -1173,7 +1171,6 @@ def render() -> None:
             st.rerun()
         except Exception as exc:
             st.toast(f"Não foi possível tirar da pendência: {exc}. Rode o bloco 22 do banco.", icon=":material/error:")
-    _vigia_target(_target_versao())
     if isinstance(retorno, dict) and retorno.get("ts") != st.session_state.get("_reg_ts") and retorno.get("acao") == "sugerir_margem":
         st.session_state._reg_ts = retorno.get("ts")
         from core import revisao as rv

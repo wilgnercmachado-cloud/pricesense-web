@@ -2,8 +2,7 @@
 
 O plano gratuito do Supabase permite 5 GB de saída por mês (cerca de 160 MB por dia). Toda leitura feita pelo
 servidor passa por aqui (core/db.py embrulha o cliente): o tamanho do que voltou é somado por tabela/arquivo.
-Passando do limite do dia, o site entra em modo econômico até a meia-noite: o ao vivo pausa e o chat e o sininho
-conferem com menos frequência. A tela Administração mostra o consumo do dia.
+Passando do limite do dia, o site entra em modo econômico até a meia-noite: o ao vivo pausa. A tela Administração mostra o consumo do dia.
 
 Os relatórios da Biblioteca são entregues pelo próprio site (pasta static): o Supabase manda cada versão no máximo
 uma vez ao servidor, e nenhuma quando ela foi publicada/substituída por este servidor. Se o site não conseguir entregar,

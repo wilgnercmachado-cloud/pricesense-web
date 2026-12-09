@@ -89,6 +89,7 @@ def salvar(novo: pd.DataFrame, autor: str) -> dict:
     db.sb().storage.from_(BUCKET).upload(CAMINHO, gzip.compress(conteudo, 6),
                                          {"content-type": "application/gzip", "upsert": "true", "cache-control": "60"})
     carregar.clear(); db.storage_mudou(BUCKET, CAMINHO)
+    from core import fotografia; fotografia.mudou()
     return {"total": len(junto), "novas": len(chaves_novo - chaves_atual), "substituidas": len(chaves_novo & chaves_atual),
             "mantidas": len(chaves_atual - chaves_novo)}
 

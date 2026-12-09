@@ -87,7 +87,7 @@ def _painel_trafego(aberto: bool = False) -> None:
                      icon=":material/speed:", expanded=aberto or trafego.economia()):
         st.progress(pct)
         st.caption(f"Medido pelo servidor desde {r['desde']}. Passando de {r['limite']} MB no dia, o site entra em modo "
-                   "econômico até a meia-noite: o ao vivo pausa e o chat e o sininho atualizam com menos frequência. "
+                   "econômico até a meia-noite: o ao vivo pausa. "
                    "Os relatórios são entregues pelo próprio site: o Supabase manda cada versão no máximo uma vez. Confira o total do mês no Supabase, "
                    "em Organização > Uso (Saída e Saída em cache, 5 GB cada).")
         if r["itens"]:

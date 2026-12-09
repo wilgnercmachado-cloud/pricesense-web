@@ -456,6 +456,14 @@ html.ps-rail section[data-testid="stSidebar"]::after { left: 12px; right: 12px; 
 .st-key-ps_sino { left: 22px !important; }
 #ps-fs { left: 92px !important; }
 .st-key-ps_tema { left: 162px !important; }
+/* Atualizar (só administradores): fixo no canto superior direito; busca pedidos e notificações novos */
+.st-key-ps_atualizar { position: fixed !important; top: 12px !important; right: 18px !important; z-index: 1000003 !important; width: auto !important; }
+.st-key-ps_atualizar button { width: 38px !important; min-width: 38px !important; height: 38px !important; min-height: 38px !important; padding: 0 !important;
+  border-radius: 12px !important; background: var(--ps-raised) !important; border: 1px solid var(--ps-line) !important; box-shadow: 0 2px 10px rgba(15, 23, 42, .06) !important; }
+.st-key-ps_atualizar button:hover { border-color: var(--ps-primary) !important; }
+.st-key-ps_atualizar button [data-testid="stIconMaterial"] { color: var(--ps-ink) !important; font-size: 20px !important; }
+.st-key-ps_atualizar button:hover [data-testid="stIconMaterial"] { color: var(--ps-primary) !important; }
+html.ps-foco-mesa .st-key-ps_atualizar { display: none !important; }
 .st-key-ps_sino [data-testid="stPopoverButton"], #ps-fs, .st-key-ps_tema button { width: 64px !important; min-width: 64px !important; height: 40px !important;
   min-height: 40px !important; padding: 0 !important; border-radius: 12px !important; background: transparent !important; border: 1px solid transparent !important;
   box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; display: grid !important; place-items: center;
