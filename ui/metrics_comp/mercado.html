@@ -737,7 +737,8 @@ function motor(r, E, fmt){
   else if (alvo > E.mx) { sug = E.mx; rg = 2; } else { sug = alvo; rg = fora ? 7 : 0; }
   const pf = Math.max(Math.min(sug, E.mx), E.mn); if (sug < E.mn) rg = 3;
   let nv = [0, 7, 10, 11].includes(rg) && pf === sug ? (pct != null ? arredMercado(pf, pf, E.mn) : arredMercado(pf, ref, E.mn)) : roundVarejo(pf);
-  if (E.tgt != null && !E.tgf) { if (DG.tgp[E.q]) { nv = D.r.vm[r]; rg = 8; } else { nv = E.tgt; rg = 9; } }
+  if (E.tgt != null && !E.tgf) {      // sem a flag: travado no target; PDV em Acompanhamento Price (21) com outro preço volta ao target
+    if (DG.tgp[E.q] && !(tipo21(D.r.tpdv[r]) && Math.abs(D.r.vm[r] - E.tgt) >= 0.005)) { nv = D.r.vm[r]; rg = 8; } else { nv = E.tgt; rg = 9; } }
   return { nv, rg, ref, alvo, pct, fora, fmt };
 }
 /* texto do arredondamento: do alvo ao preço final */
