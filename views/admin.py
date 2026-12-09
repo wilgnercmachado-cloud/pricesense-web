@@ -176,8 +176,8 @@ def _aba_dimensao() -> None:
     """Importação da dimensão de produtos: cruza com a dim_produto do Supabase sem apagar nada."""
     from core import dim_produto as dp
     st.caption("Envie a dimensão de produtos (CSV com ponto e vírgula ou Excel) com as colunas da dim_produto: id_produto, id_fornecedor, "
-               "produto, departamento, id_categoria_comercial, categoria_comercial, id_marca, marca, id_pai, proporcao, linha e "
-               "unidade_medida. Só id_produto é obrigatória. Produto que já existe é atualizado com o que vier preenchido (célula vazia "
+               "produto, departamento, id_categoria_comercial, categoria_comercial, id_marca, marca, id_pai, proporcao, linha, "
+               "unidade_medida, SECAOPRICE e ESTRATEGIA (1 TRÁFEGO, 2 MARGEM, 3 VOLUME, 4 IMAGEM). Só id_produto é obrigatória. Produto que já existe é atualizado com o que vier preenchido (célula vazia "
                "mantém o valor atual), produto novo é incluído e quem não estiver no arquivo continua como está.")
     arq = st.file_uploader("Arquivo da dimensão de produtos", type=["csv", "txt", "xlsx", "xls"], key="adm_dim_arq", label_visibility="collapsed")
     if not arq:
@@ -190,7 +190,8 @@ def _aba_dimensao() -> None:
         return
     r = dp.resumo(df)
     ui.indicadores([("Produtos no arquivo", r["produtos"], "lista" if "lista" in ui._ICONES else "pessoas", "primary"),
-                    ("Com linha", r["com_linha"], "mapa", "neutro"), ("Com unidade de medida", r["com_unidade"], "relogio", "neutro")])
+                    ("Com linha", r["com_linha"], "mapa", "neutro"), ("Com unidade de medida", r["com_unidade"], "relogio", "neutro"),
+                    ("Com SECAOPRICE", r.get("com_secao", 0), "mapa", "neutro"), ("Com estratégia", r.get("com_estrategia", 0), "mapa", "neutro")])
     st.caption("Colunas reconhecidas: " + ", ".join(r["colunas"]))
     if st.button(f"Importar {ui.numero(r['produtos'])} produtos para a dim_produto", type="primary", icon=":material/upload:", key="adm_dim_ok"):
         barra = st.progress(0.0, text="Enviando")

@@ -27,6 +27,12 @@ def _pacote(chave: str, _df: pd.DataFrame, _regras: pd.DataFrame) -> dict:
     return rv.montar(_df, _regras)
 
 
+@st.cache_data(show_spinner=False, max_entries=6, ttl=3600)
+def _exportacao(chave: str, _base_ufs: pd.DataFrame, _recorte: pd.DataFrame, _regras: pd.DataFrame) -> dict:
+    """Seção price, linha, estratégia, curva no estado, zonas e margens atuais para a extração (CONSOLIDADO e IMPORTAÇÃO)."""
+    return rv.exportacao(_base_ufs, _recorte, _regras)
+
+
 @st.cache_resource(show_spinner=False, max_entries=4, ttl=3600)
 def _itens(chave: str, _df: pd.DataFrame, _regras: pd.DataFrame) -> pd.DataFrame:
     return rv.itens(_df, _regras)
@@ -99,22 +105,29 @@ def render() -> None:
         return
     st.html("<style>[data-testid='stMainBlockContainer']{max-width:none !important;padding:.75rem 1rem 0 1rem !important}@media (max-width:760px){[data-testid='stMainBlockContainer']{padding-top:3.4rem !important}}"
             "[data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock']{gap:.4rem}"
-            ".st-key-mg_topo{gap:8px}.st-key-mg_topo [data-testid='stElementContainer']{flex:1 1 0;min-width:0}</style>")
-    # filtros: um, vários ou todos os estados; filiais; departamento; comprador; categoria; fornecedor
+            ".st-key-mg_topo{gap:8px}</style>")
+    # filtros (09/12/2026): tudo num botão só; o rótulo resume o que está escolhido
+    if "mg_ufs" not in ss:
+        ss.mg_ufs = ufs[:1]
+    resumo_f = [", ".join(ss.get("mg_ufs") or []) or "Todos os estados"]
+    for k, um, varios in (("mg_fil", "filial", "filiais"), ("mg_dep", "departamento", "departamentos"), ("mg_comp", "comprador", "compradores"),
+                          ("mg_cat", "categoria", "categorias"), ("mg_forn", "fornecedor", "fornecedores")):
+        n = len(ss.get(k) or [])
+        if n:
+            resumo_f.append(f"{n} {um if n == 1 else varios}")
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="mg_topo"):
-        if "mg_ufs" not in ss:
-            ss.mg_ufs = ufs[:1]
-        sel_uf = st.multiselect("Estados", ufs, key="mg_ufs", placeholder="Todos os estados", label_visibility="collapsed")
-        ufs_ok = sel_uf or ufs
-        no_uf = df[sig.isin(ufs_ok)]
-        fils = sorted(no_uf["Filial"].astype(str).unique(), key=lambda x: int(x.split(" - ")[0]) if x.split(" - ")[0].isdigit() else 0)
-        sel_fil = st.multiselect("Filiais", fils, key="mg_fil", placeholder="Todas as filiais", label_visibility="collapsed")
-        base_f = no_uf[no_uf["Filial"].astype(str).isin(sel_fil)] if sel_fil else no_uf
-        opc = lambda col: sorted(base_f[col].astype(str).unique()) if col in base_f else []
-        sel_dep = st.multiselect("Departamentos", opc("Departamento"), key="mg_dep", placeholder="Todos os departamentos", label_visibility="collapsed")
-        sel_comp = st.multiselect("Compradores", opc("Comprador"), key="mg_comp", placeholder="Todos os compradores", label_visibility="collapsed")
-        sel_cat = st.multiselect("Categorias", opc("Categoria"), key="mg_cat", placeholder="Todas as categorias", label_visibility="collapsed")
-        sel_forn = st.multiselect("Fornecedores", opc("Grupo empresarial"), key="mg_forn", placeholder="Todos os fornecedores", label_visibility="collapsed")
+        with st.popover("Filtros · " + " · ".join(resumo_f), icon=":material/filter_list:", width="content"):
+            sel_uf = st.multiselect("Estados", ufs, key="mg_ufs", placeholder="Todos os estados")
+            ufs_ok = sel_uf or ufs
+            no_uf = df[sig.isin(ufs_ok)]
+            fils = sorted(no_uf["Filial"].astype(str).unique(), key=lambda x: int(x.split(" - ")[0]) if x.split(" - ")[0].isdigit() else 0)
+            sel_fil = st.multiselect("Filiais", fils, key="mg_fil", placeholder="Todas as filiais")
+            base_f = no_uf[no_uf["Filial"].astype(str).isin(sel_fil)] if sel_fil else no_uf
+            opc = lambda col: sorted(base_f[col].astype(str).unique()) if col in base_f else []
+            sel_dep = st.multiselect("Departamentos", opc("Departamento"), key="mg_dep", placeholder="Todos os departamentos")
+            sel_comp = st.multiselect("Compradores", opc("Comprador"), key="mg_comp", placeholder="Todos os compradores")
+            sel_cat = st.multiselect("Categorias", opc("Categoria"), key="mg_cat", placeholder="Todas as categorias")
+            sel_forn = st.multiselect("Fornecedores", opc("Grupo empresarial"), key="mg_forn", placeholder="Todos os fornecedores")
     recorte = base_f
     for col, sel in (("Departamento", sel_dep), ("Comprador", sel_comp), ("Categoria", sel_cat), ("Grupo empresarial", sel_forn)):
         if sel and col in recorte:
@@ -131,7 +144,11 @@ def render() -> None:
     todas_uf = sorted({int(x.split(" - ")[0]) for x in no_uf["Filial"].astype(str).unique() if x.split(" - ")[0].isdigit()})
     txt_uf = ", ".join(ufs_ok) if len(ufs_ok) <= 6 else f"{len(ufs_ok)} estados"
     escopo = f"{len(sel_fil)} filial(is) de {txt_uf}" if sel_fil else (f"estado {txt_uf} inteiro" if len(ufs_ok) == 1 else f"estados {txt_uf} inteiros")
-    ret = _TELA(app="margem", chave=f"mg-{abs(hash(chave))}", tokens=_tokens(), fonte=theme.FONTE_URL, pacote=pacote, escopo=escopo,
+    try:
+        exp = _exportacao(chave, df[sig.isin(ufs_ok)], recorte, regras)
+    except Exception:
+        exp = None
+    ret = _TELA(app="margem", chave=f"mg-{abs(hash(chave))}", tokens=_tokens(), fonte=theme.FONTE_URL, pacote=pacote, escopo=escopo, exp=exp,
                 uf=txt_uf, tem_filiais=bool(sel_fil), atualizado=str(meta.get("atualizado") or ""), key="mg_tela", default=None)
     _rele_itens(chave, recorte, regras)
     if isinstance(ret, dict) and ret.get("ts") != ss.get("_mg_ts") and ret.get("acao") == "enviar":

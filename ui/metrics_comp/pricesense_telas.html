@@ -1414,6 +1414,9 @@ html,body{margin:0;background:transparent;color:var(--ink);font-family:'Geist',s
 .mbar input{height:32px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);padding:0 10px;min-width:260px;font:13px 'Geist',sans-serif}
 .mchip{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:550 12px 'Geist',sans-serif;cursor:pointer}
 .mchip.on{background:var(--primary);color:#fff;border-color:transparent}.mchip em{font-style:normal;opacity:.7;margin-left:4px;font-family:'Geist Mono',monospace}
+.mext{margin-left:auto}.mext+.menv{margin-left:0}
+.mcx .mopc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.mcx .mopc label{display:flex;gap:8px;align-items:flex-start;margin:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;font-size:12.5px;line-height:1.35}
+.mcx .mopc label small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}.mcx .mopc label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
 .menv{margin-left:auto;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:700 12.5px 'Geist',sans-serif;cursor:pointer;box-shadow:0 8px 22px -10px var(--primary)}
 .menv:disabled{opacity:.45;cursor:default}
 .mtab{border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 150px)}
@@ -3802,7 +3805,7 @@ function montar(A){
   document.getElementById('root').innerHTML = `<div id="app"><div class="mtopo"><div><h1>Revisão de <b>margem</b></h1><small>${esc(A.escopo)} · base de ${esc(A.atualizado)} · lucro e margem do mês anterior = loja, mesmos dias do mês anterior · simulação com o volume dos últimos 30 dias</small></div><div class="mk" id="mk"></div></div>
     <div class="mbar"><input id="q" placeholder="Buscar produto"><button class="mchip on" data-dg="">Todos</button><button class="mchip" data-dg="ok">Dentro da faixa</button>
       <button class="mchip" data-dg="cr">Zona crítica</button><button class="mchip" data-dg="at">Zona de atenção</button><button class="mchip" data-dg="in">Falta consistência</button>
-      <button class="mchip" id="abrir">Abrir todas</button><button class="menv" id="env" disabled>Marque produtos para enviar</button></div>
+      <button class="mchip" id="abrir">Abrir todas</button><button class="mchip mext" id="ext">Extrair</button><button class="menv" id="env" disabled>Marque produtos para enviar</button></div>
     <div class="mtab" id="tab" tabindex="0"><table><thead><tr><th class="l">Categoria / produto</th><th>Venda mensal</th><th>Lucro mês ant.</th><th>Margem mês ant. (loja)</th><th>Meta de margem</th><th>Margem de mercado</th>
       <th>Margem objetiva</th><th>Margem mínima</th><th>Margem máxima</th><th class="sug">Sugestão objetiva</th><th class="sug">Sugestão mínima</th><th class="sug">Sugestão máxima</th>
       <th>Preço objetivo</th><th>Preço máximo</th><th>Lucro simulado</th><th>Ganho de lucro</th><th>Margem simulada</th><th>IP simulado</th><th class="l">Diagnóstico</th></tr></thead><tbody id="corpo"></tbody></table></div>
@@ -3848,6 +3851,65 @@ function montar(A){
   on($('q'), 'input', e => { FILTRO = e.target.value.trim().toLowerCase(); if (FILTRO) CATS.forEach(c => c.aberta = true); SELR = -1; render(); });
   document.querySelectorAll('[data-dg]').forEach(b => on(b, 'click', () => { DG = b.dataset.dg; document.querySelectorAll('[data-dg]').forEach(x => x.classList.toggle('on', x === b)); if (DG) CATS.forEach(c => c.aberta = true); SELR = -1; render(); }));
   on($('abrir'), 'click', () => { const abrir = !CATS.every(c => c.aberta); CATS.forEach(c => c.aberta = abrir); $('abrir').textContent = abrir ? 'Fechar todas' : 'Abrir todas'; SELR = -1; render(); });
+
+  /* EXTRAÇÃO (09/12/2026): CONSOLIDADO e IMPORTAÇÃO (formato da macro), por LINHA (escalonada) ou por PRODUTO, com as margens da tela.
+     Por linha: SS = objetiva, SE = +2, PS = +4 (mínima e máxima iguais); nova margem da linha = a menor dos produtos; atual =
+     média ponderada pela venda; importação em todas as zonas do recorte × sensibilidade 1-3 × estratégia 1-4.
+     Por produto: sensibilidade = curva do produto no estado (A SS, B SE, C PS); estratégia do produto (padrão 3). */
+  function extrair(fmt, nivel){
+    if (!window.XLSX) { toast('Biblioteca de Excel ainda carregando'); return; }
+    const E = A.exp; if (!E) { toast('Dados da extração indisponíveis'); return; }
+    const SENS = ['SS', 'SE', 'PS'], r2 = v => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100;
+    const prods = []; for (const c of CATS) for (const p of c.produtos) if (p.s_obj != null && p.s_max != null) prods.push(p);
+    const avisos = [], linhas = [], vistos = new Set();
+    for (const e of E.estados) { if (e.id == null) avisos.push(['Estado sem código', e.uf, 'sai sem ID ESTADO']);
+      if (fmt === 'imp' && !e.zonas.length) avisos.push(['Estado sem zona', e.uf, 'nenhuma filial do recorte tem zona na base de lojas']);
+      if (fmt === 'imp' && e.filiais_sem_zona.length) avisos.push(['Filiais sem zona', e.uf, e.filiais_sem_zona.join(', ')]); }
+    const atual = (xs, uf, k) => { let n = 0, d = 0; for (const x of xs) { const u = x.uf[uf]; if (u && u.at[k] != null && u.v > 0) { n += u.at[k] * u.v; d += u.v; } } return d > 0 ? r2(n / d) : null; };
+    if (nivel === 'linha') {
+      const L = new Map();
+      for (const p of prods) { const x = E.produtos[String(p.cod)];
+        if (!x || x.sc == null || x.lc == null) { avisos.push(['Produto fora da extração', p.nome, !x || x.sc == null ? 'sem SECAOPRICE na dim_produto' : 'sem LINHA na dim_produto']); continue; }
+        const k = x.sc + '|' + x.lc; let g = L.get(k);
+        if (!g) L.set(k, g = { sec: x.sec, sc: x.sc, ln: x.ln, lc: x.lc, obj: Infinity, min: Infinity, max: Infinity, xs: [] });
+        g.obj = Math.min(g.obj, p.s_obj); g.min = Math.min(g.min, p.s_min ?? 0); g.max = Math.min(g.max, p.s_max); g.xs.push(x); }
+      for (const e of E.estados) for (const g of L.values()) { if (!g.xs.some(x => x.uf[e.uf])) continue;
+        if (fmt === 'con') { const ao = atual(g.xs, e.uf, 0), an = atual(g.xs, e.uf, 1), ax = atual(g.xs, e.uf, 2);
+          for (let s = 0; s < 3; s++) linhas.push([e.id, g.sec, g.ln, SENS[s], ao, r2(g.obj + 2 * s), an, r2(g.min), ax, r2(g.max), 1]); }
+        else for (const z of e.zonas) for (let s = 1; s <= 3; s++) for (let t = 1; t <= 4; t++) { const k = [g.sc, g.lc, z, s, t].join('|'); if (vistos.has(k)) continue; vistos.add(k);
+          linhas.push([g.sc, g.lc, z, s, t, r2(g.obj + 2 * (s - 1)), r2(g.min), r2(g.max), 1]); } }
+    } else {
+      for (const e of E.estados) for (const p of prods) { const x = E.produtos[String(p.cod)], u = x && x.uf[e.uf]; if (!u) continue;
+        const sn = { A: 1, B: 2, C: 3 }[u.cv] || 3;
+        if (x.sc == null && e === E.estados[0]) avisos.push(['Produto sem SECAOPRICE', p.nome, 'sai com a seção em branco']);
+        if (fmt === 'con') linhas.push([e.id, x.sec || null, p.nome, SENS[sn - 1], u.at[0], r2(p.s_obj), u.at[1], r2(p.s_min ?? 0), u.at[2], r2(p.s_max), 1]);
+        else for (const z of e.zonas) { const k = [p.cod, z].join('|'); if (vistos.has(k)) continue; vistos.add(k);
+          linhas.push([x.sc ?? null, p.cod, z, sn, x.est || 3, r2(p.s_obj), r2(p.s_min ?? 0), r2(p.s_max), 1]); } }
+    }
+    if (!linhas.length) { toast('Nada para extrair: confira SECAOPRICE e LINHA dos produtos na dim_produto'); return; }
+    const nomeNivel = nivel === 'linha' ? 'LINHA' : 'PRODUTO';
+    const cab = fmt === 'con'
+      ? ['ID ESTADO', 'SECAOPRICE', nomeNivel, 'NOVA SENSIBILIDADE', 'MARGEM OBJETIVO ATUAL%', 'NOVA MARGEM OBJETIVO', 'MARGEM MÍNIMA ATUAL%', 'NOVA MARGEM MÍNIMA', 'MARGEM MÁXIMA ATUAL%', 'NOVA MARGEM MÁXIMA', 'Atualizar Hierarquia']
+      : ['SECAOPRICE', nomeNivel, 'ZONA', 'SENSIBILIDADE', 'ESTRATEGIA', 'NOVA MARGEM OBJETIVO', 'NOVA MARGEM MÍNIMA', 'NOVA MARGEM MÁXIMA', 'Hierarquia Nivel'];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab, ...linhas]), fmt === 'con' ? 'CONSOLIDADO' : 'IMPORTACAO');
+    if (E.sem_colunas) avisos.unshift(['Banco sem SECAOPRICE/ESTRATEGIA', '', 'rode o bloco 25 no Supabase e importe a dim_produto com as colunas novas']);
+    if (avisos.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Aviso', 'Item', 'Detalhe'], ...avisos]), 'Avisos');
+    XLSX.writeFile(wb, `Revisao_Margem_${fmt === 'con' ? 'CONSOLIDADO' : 'IMPORTACAO'}_${nivel === 'linha' ? 'linha' : 'produto'}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
+    toast(`Extração com ${nf0.format(linhas.length)} linhas${avisos.length ? ` (${avisos.length} aviso(s) na aba Avisos)` : ''}`);
+  }
+  on($('ext'), 'click', () => { const m = $('mod');
+    const n = CATS.reduce((a, c) => a + c.produtos.filter(p => p.s_obj != null && p.s_max != null).length, 0);
+    m.innerHTML = `<div class="mcx"><h4>Extrair a revisão</h4><p>Sai com as margens que estão na tela, já com as suas edições (${nf0.format(n)} produtos com sugestão). A PriceMetrics só recebe depois da aprovação do administrador.</p>
+      <div class="mopc"><label><input type="radio" name="xf" value="con" checked><span>Consolidado<small>Estado, seção, linha ou produto, sensibilidade, margem atual e nova</small></span></label>
+        <label><input type="radio" name="xf" value="imp"><span>Importação<small>Formato da macro: seção, linha ou produto, zona, sensibilidade e estratégia</small></span></label></div>
+      <div class="mopc"><label><input type="radio" name="xn" value="linha" checked><span>Por linha<small>Categoria convertida em SECAOPRICE + LINHA, escalonada: SS, SE +2, PS +4</small></span></label>
+        <label><input type="radio" name="xn" value="produto"><span>Por produto<small>Sem escalonamento: sensibilidade pela curva do produto no estado</small></span></label></div>
+      <div class="macx"><button data-r="0">Cancelar</button><button class="pri" data-r="1">Baixar Excel</button></div></div>`;
+    m.classList.add('on');
+    m.querySelector('[data-r="0"]').onclick = () => m.classList.remove('on');
+    m.querySelector('[data-r="1"]').onclick = () => { const f = m.querySelector('input[name=xf]:checked').value, nv = m.querySelector('input[name=xn]:checked').value; m.classList.remove('on'); extrair(f, nv); };
+  });
   on($('env'), 'click', () => { const itens = []; for (const c of CATS) for (const p of c.produtos) if (p.sel) {
       if (p.s_obj == null || p.s_max == null) continue;
       itens.push({ produto: p.nome, codigo: p.cod, obj: p.s_obj, min: p.s_min ?? 0, max: p.s_max, obj_atual: p.obj, min_atual: p.min, max_atual: p.max }); }

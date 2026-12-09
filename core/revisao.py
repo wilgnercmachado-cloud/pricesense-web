@@ -326,3 +326,66 @@ def aplicar(pedido: dict, itens: list[dict], admin: str) -> str:
                            "mrg_min": float(it["min"]), "mrg_max": float(it["max"]), "merch": merch})
     r = pf.salvar(pd.DataFrame(linhas), admin)
     return f"{len(itens)} produto(s) em {len(zonas)} zona(s): {r['novas']} novas, {r['substituidas']} atualizadas"
+
+
+# ---------------------------------------------------------------- extração (CONSOLIDADO e IMPORTAÇÃO) — 09/12/2026
+# Combinado com o usuário:
+# - por LINHA (análise por categoria comercial convertida em SECAOPRICE + LINHA, da dim_produto): escalonada por sensibilidade,
+#   SS (curva A) = nova objetiva, SE = objetiva + 2, PS = objetiva + 4; mínima e máxima iguais nas três; nova margem da linha =
+#   a menor entre os produtos dela (List.Min da macro); margem atual da linha = média ponderada pela venda dos produtos;
+#   na IMPORTAÇÃO, cada linha sai em todas as zonas das filiais do recorte × sensibilidade 1 a 3 × estratégia 1 a 4;
+# - por PRODUTO: sem escalonamento; sensibilidade = curva do produto no estado (ABC pela venda do estado: até 80% A, até 95% B,
+#   resto C); estratégia = a do produto na dim_produto (sem informação, 3);
+# - Hierarquia Nivel = 1 e "Atualizar Hierarquia" = 1.
+CODIGO_ESTADO = {"BA": 5, "SE": 25, "PA": 14, "CE": 6, "PI": 16, "MA": 10}
+ESTRATEGIA_PADRAO = 3
+
+
+def _curva_estado(df_uf: pd.DataFrame) -> dict[int, str]:
+    """Curva de cada produto no estado: venda do produto somada nas filiais, ABC entre os produtos do estado."""
+    v = pd.DataFrame({"p": _cod(df_uf["Produto"]), "v": df_uf["venda"].astype(float).clip(lower=0)}).dropna(subset=["p"])
+    s = v.groupby("p")["v"].sum().sort_values(ascending=False)
+    tot = s.sum() or 1.0
+    acum = s.cumsum() / tot
+    curva = np.where(s.to_numpy() <= 0, "C", np.where(acum.to_numpy() <= 0.80, "A", np.where(acum.to_numpy() <= 0.95, "B", "C")))
+    return {int(p): c for p, c in zip(s.index, curva)}
+
+
+def exportacao(base_ufs: pd.DataFrame, recorte: pd.DataFrame, regras: pd.DataFrame | None) -> dict:
+    """Tudo o que a tela precisa para montar a extração com as margens editadas: estados (código e zonas do recorte) e,
+    por produto, seção price, linha, estratégia, curva no estado, venda e margens atuais (ponderadas pela venda) por estado."""
+    from core import dim_produto as dp, profimetrics as pf
+    uf_rec = recorte["Estado"].astype(str).str.split(" - ").str[0].str.strip()
+    fil_rec = _cod(recorte["Filial"])
+    zonas_disp = tuple(sorted(set(zip(regras["zona"].astype(int), regras["zona_nome"].astype(str))))) if regras is not None and len(regras) else tuple()
+    mapa = pf.mapa_filial_zona(zonas_disp)
+    estados = []
+    for uf in sorted(uf_rec.unique()):
+        fs = sorted({int(f) for f in fil_rec[uf_rec == uf].dropna()})
+        zonas = sorted({mapa[f] for f in fs if f in mapa})
+        estados.append({"uf": uf, "id": CODIGO_ESTADO.get(uf), "zonas": zonas, "filiais_sem_zona": [f for f in fs if f not in mapa]})
+    prod = _cod(recorte["Produto"])
+    ids = tuple(sorted({int(x) for x in prod.dropna()}))
+    at = dp.atributos(ids)
+    # margens atuais (Profimetrics) por filial + produto, ponderadas pela venda, por estado e produto
+    if regras is not None and len(regras):
+        r = pf.regras_por_item(_cod(recorte["Filial"]), prod, regras)
+    else:
+        r = pd.DataFrame({c: np.full(len(recorte), np.nan) for c in ("mrg_obj", "mrg_min", "mrg_max")}, index=recorte.index)
+    venda = recorte["venda"].astype(float).clip(lower=0).to_numpy()
+    t = pd.DataFrame({"uf": uf_rec.to_numpy(), "p": prod.to_numpy(), "v": venda})
+    for c in ("mrg_obj", "mrg_min", "mrg_max"):
+        x = r[c].to_numpy(dtype=float)
+        t[c + "_n"] = np.where(np.isfinite(x), x * venda, 0.0); t[c + "_d"] = np.where(np.isfinite(x), venda, 0.0)
+    g = t.dropna(subset=["p"]).groupby(["uf", "p"]).sum(numeric_only=True)
+    curvas = {uf: _curva_estado(base_ufs[base_ufs["Estado"].astype(str).str.split(" - ").str[0].str.strip() == uf]) for uf in uf_rec.unique()}
+    r1 = lambda n, d: round(float(n / d), 2) if d > 0 else None
+    produtos = {}
+    for (uf, p), row in g.iterrows():
+        p = int(p)
+        a = at["itens"].get(p, {})
+        e = produtos.setdefault(str(p), {"sec": a.get("sec", ""), "sc": a.get("sc"), "ln": a.get("ln", ""), "lc": a.get("lc"),
+                                         "est": a.get("est") or ESTRATEGIA_PADRAO, "uf": {}})
+        e["uf"][uf] = {"cv": curvas.get(uf, {}).get(p, "C"), "v": round(float(row["v"]), 2),
+                       "at": [r1(row["mrg_obj_n"], row["mrg_obj_d"]), r1(row["mrg_min_n"], row["mrg_min_d"]), r1(row["mrg_max_n"], row["mrg_max_d"])]}
+    return {"estados": estados, "produtos": produtos, "sem_colunas": bool(at.get("sem_colunas"))}
