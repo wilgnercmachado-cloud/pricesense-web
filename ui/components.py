@@ -367,7 +367,7 @@ iframe{{display:block;width:100%;height:100%;border:0}}
 </style></head><body>
 {barra_html}
 <div class="box" id="box"><div class="msg" id="msg">Abrindo o relatório…</div>
-<iframe id="f" title="Relatório" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-forms"></iframe></div>
+<iframe id="f" title="Relatório" allow="clipboard-write; fullscreen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-forms"></iframe></div>
 <script>
 const B64 = "{b64}";
 const LINKS = {json.dumps(links or [])};
