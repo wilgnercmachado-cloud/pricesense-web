@@ -835,12 +835,18 @@ def _target(df: pd.DataFrame | None) -> None:
     fl = tg.flags()
     usuario = ss.get("usuario_login", "")
 
+    def ao_mudar(nivel, valor, chave):
+        # desmarcar um nível desmarca tudo abaixo dele: o item volta a ficar travado no target (sem seguir o mercado)
+        tg.marcar(nivel, valor, bool(ss.get(chave)), usuario, descendentes=not ss.get(chave))
+
     def caixa(nivel, valor, rotulo, herdado):
         marcado = herdado or fl.get((nivel, valor), False)
-        novo = st.checkbox(rotulo, value=marcado, disabled=herdado, key=f"tgf_{nivel}_{abs(hash(valor))}",
-                           help="Marcado pelo nível de cima" if herdado else "Pode seguir o mercado se for menor (o target vira o preço máximo)")
-        if not herdado and novo != fl.get((nivel, valor), False):
-            tg.marcar(nivel, valor, novo, usuario); st.rerun()
+        chave = f"tgf_{nivel}_{abs(hash(valor))}"
+        if ss.get(chave) != marcado:          # a caixa sempre mostra o que está gravado (ou herdado do nível de cima)
+            ss[chave] = marcado
+        st.checkbox(rotulo, key=chave, disabled=herdado, on_change=ao_mudar, args=(nivel, valor, chave),
+                    help="Marcado pelo nível de cima" if herdado else
+                    "Marcado: pode seguir o mercado se for menor (o target vira o preço máximo). Desmarcado: preço travado no target, sem recomendação")
         return marcado
 
     for comp, g1 in arv.groupby("comprador", sort=True):

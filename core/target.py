@@ -210,9 +210,16 @@ def flags_versao() -> str:
     return str(sorted(k for k, v in f.items() if v))
 
 
-def marcar(nivel: str, valor: str, marcado: bool, usuario: str) -> None:
-    db.sb().table(FLAGS).upsert({"nivel": nivel, "valor": valor, "marcado": bool(marcado), "atualizado_por": usuario,
-                                 "atualizado_em": dt.datetime.now(dt.timezone.utc).isoformat()}, on_conflict="nivel,valor").execute()
+def marcar(nivel: str, valor: str, marcado: bool, usuario: str, descendentes: bool = False) -> None:
+    """Grava a flag. Com descendentes=True (ao desmarcar), desmarca também os níveis de baixo (categorias e fornecedores
+    do comprador; fornecedores da categoria) que estavam marcados por conta própria."""
+    agora = dt.datetime.now(dt.timezone.utc).isoformat()
+    linhas = [{"nivel": nivel, "valor": valor, "marcado": bool(marcado), "atualizado_por": usuario, "atualizado_em": agora}]
+    if descendentes and nivel in ("comprador", "categoria"):
+        for (nv, vl), m in flags().items():
+            if m and nv in ("categoria", "fornecedor") and nv != nivel and vl.startswith(valor + "|"):
+                linhas.append({"nivel": nv, "valor": vl, "marcado": False, "atualizado_por": usuario, "atualizado_em": agora})
+    db.sb().table(FLAGS).upsert(linhas, on_conflict="nivel,valor").execute()
     flags.clear()
 
 
