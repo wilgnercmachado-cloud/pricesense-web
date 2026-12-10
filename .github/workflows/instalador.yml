@@ -43,6 +43,9 @@ jobs:
           Copy-Item portal.py, gmat_reader.py montagem\app
           Copy-Item desktop\desktop.py montagem\app
           foreach ($d in "core", "views", "ui", "assets", ".streamlit") { Copy-Item -Recurse $d montagem\app\$d }
+          New-Item -ItemType Directory -Force montagem\app\assets\vendor | Out-Null
+          Copy-Item desktop\vendor\* montagem\app\assets\vendor
+          Copy-Item desktop\pricesense.ico montagem\app\assets\pricesense.ico
           Get-ChildItem montagem -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
           Remove-Item -Force -ErrorAction SilentlyContinue montagem\app\.streamlit\secrets.toml
 
@@ -58,49 +61,38 @@ jobs:
           if (-not $ok) { throw "o servidor do programa não abriu" }
           Write-Host "servidor ok"
 
-      - name: Instalador
+      - name: Instalador (NSIS, o mesmo formato da versão 1.0.1)
         shell: pwsh
         run: |
-          $env:PS_VERSAO = "1.0.${{ github.run_number }}"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc desktop\PriceSense.iss
-          if ($LASTEXITCODE -ne 0) { throw "falha no Inno Setup" }
+          $v = "1.1.${{ github.run_number }}"
+          $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress | Out-Null }
+          New-Item -ItemType Directory -Force saida | Out-Null
+          & $mk "/DORIGEM=$((Resolve-Path montagem).Path)" "/DVERSAO=$v" desktop\PriceSense.nsi
+          if ($LASTEXITCODE -ne 0) { throw "falha no NSIS" }
+          Move-Item "desktop\PriceSense-Setup-$v.exe" saida\
           Get-ChildItem saida
 
       - name: Teste do instalador (instala e confere a janela do programa)
         shell: pwsh
         run: |
           $exe = (Get-ChildItem saida\*.exe)[0].FullName
-          Start-Process $exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=atalho" -Wait
+          Start-Process $exe -ArgumentList "/S" -Wait
           $dir = "$env:LOCALAPPDATA\Programs\PriceSense"
           if (-not (Test-Path "$dir\python\pythonw.exe")) { throw "não instalou" }
-          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PriceSense.lnk")) { throw "sem atalho no menu Iniciar" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PriceSense\PriceSense.lnk")) { throw "sem atalho no menu Iniciar" }
           & "$dir\python\python.exe" -c "import clr, webview; from webview.platforms import winforms; print('janela ok')"
           if ($LASTEXITCODE -ne 0) { throw "janela do programa não carrega" }
-
-      - name: Versão portátil (sem instalar)
-        shell: pwsh
-        run: |
-          $v = "1.0.${{ github.run_number }}"
-          New-Item -ItemType Directory -Force portatil\PriceSense | Out-Null
-          Copy-Item -Recurse montagem\python, montagem\app portatil\PriceSense
-          Copy-Item desktop\pricesense.ico, desktop\PriceSense.bat, "desktop\Criar atalho na area de trabalho.bat" portatil\PriceSense
-          Compress-Archive -Path portatil\PriceSense -DestinationPath "saida\PriceSense_Portatil_$v.zip" -CompressionLevel Optimal
 
       - uses: actions/upload-artifact@v4
         with:
           name: PriceSense_Setup
-          path: |
-            saida/*.exe
-            saida/*.zip
+          path: saida/*.exe
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: PriceSense 1.0.${{ github.run_number }} (Windows)
+          tag_name: v1.1.${{ github.run_number }}
+          name: PriceSense 1.1.${{ github.run_number }} (Windows)
           body: Instalador do PriceSense para Windows. Baixe o PriceSense_Setup e execute; não precisa de administrador.
-          files: |
-            saida/*.exe
-            saida/*.zip
+          files: saida/*.exe
