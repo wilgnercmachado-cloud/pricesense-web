@@ -79,10 +79,21 @@ jobs:
           & "$dir\python\python.exe" -c "import clr, webview; from webview.platforms import winforms; print('janela ok')"
           if ($LASTEXITCODE -ne 0) { throw "janela do programa não carrega" }
 
+      - name: Versão portátil (sem instalar)
+        shell: pwsh
+        run: |
+          $v = "1.0.${{ github.run_number }}"
+          New-Item -ItemType Directory -Force portatil\PriceSense | Out-Null
+          Copy-Item -Recurse montagem\python, montagem\app portatil\PriceSense
+          Copy-Item desktop\pricesense.ico, desktop\PriceSense.bat, "desktop\Criar atalho na area de trabalho.bat" portatil\PriceSense
+          Compress-Archive -Path portatil\PriceSense -DestinationPath "saida\PriceSense_Portatil_$v.zip" -CompressionLevel Optimal
+
       - uses: actions/upload-artifact@v4
         with:
           name: PriceSense_Setup
-          path: saida/*.exe
+          path: |
+            saida/*.exe
+            saida/*.zip
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
@@ -90,4 +101,6 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: PriceSense 1.0.${{ github.run_number }} (Windows)
           body: Instalador do PriceSense para Windows. Baixe o PriceSense_Setup e execute; não precisa de administrador.
-          files: saida/*.exe
+          files: |
+            saida/*.exe
+            saida/*.zip
