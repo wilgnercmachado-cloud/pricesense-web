@@ -84,15 +84,30 @@ jobs:
           & "$dir\python\python.exe" -c "import clr, webview; from webview.platforms import winforms; print('janela ok')"
           if ($LASTEXITCODE -ne 0) { throw "janela do programa não carrega" }
 
+      - name: Versão portátil (sem instalar, no formato da 1.0.1)
+        shell: pwsh
+        run: |
+          $v = "1.1.${{ github.run_number }}"
+          New-Item -ItemType Directory -Force portatil\PriceSense | Out-Null
+          Copy-Item -Recurse montagem\python, montagem\app portatil\PriceSense
+          New-Item -ItemType Directory -Force portatil\PriceSense\app\ferramentas | Out-Null
+          Copy-Item desktop\ferramentas\criar_atalho.ps1 portatil\PriceSense\app\ferramentas
+          Copy-Item "desktop\Abrir PriceSense.bat", desktop\LEIA-ME.txt portatil\PriceSense
+          Compress-Archive -Path portatil\PriceSense -DestinationPath "saida\PriceSense_Portatil_$v.zip" -CompressionLevel Optimal
+
       - uses: actions/upload-artifact@v4
         with:
           name: PriceSense_Setup
-          path: saida/*.exe
+          path: |
+            saida/*.exe
+            saida/*.zip
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1.${{ github.run_number }}
           name: PriceSense 1.1.${{ github.run_number }} (Windows)
-          body: Instalador do PriceSense para Windows. Baixe o PriceSense_Setup e execute; não precisa de administrador.
-          files: saida/*.exe
+          body: Instalador do PriceSense para Windows. PriceSense-Setup: instala (não precisa de administrador). PriceSense_Portatil: extraia e abra \"Abrir PriceSense.bat\" (não instala nada; não precisa de Python).
+          files: |
+            saida/*.exe
+            saida/*.zip

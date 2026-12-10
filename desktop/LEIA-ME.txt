@@ -1,0 +1,29 @@
+PRICESENSE - APLICATIVO PARA WINDOWS
+====================================
+
+Abre numa janela propria, com tela de carregamento. Nao precisa de navegador, de Python nem de instalacao.
+Ferramentas: PriceMetrics, Market Metrics, Metrics Promo, PriceBot e Administracao.
+
+PRIMEIRA VEZ
+1. Clique com o botao direito no PriceSense_Portatil.zip > Extrair tudo > escolha Documentos.
+2. Abra a pasta PriceSense e de dois cliques em "Abrir PriceSense.bat".
+   Ele cria o atalho "PriceSense" (com icone) na Area de trabalho e no Menu Iniciar, e abre o aplicativo.
+3. Crie o seu usuario administrador e entre com ele.
+
+NO DIA A DIA
+- Abra pelo icone "PriceSense" da Area de trabalho ou do Menu Iniciar.
+- Para fechar, feche a janela do PriceSense.
+- Nao mova nem apague a pasta PriceSense de Documentos: o atalho aponta para ela.
+
+ONDE FICAM OS DADOS
+- C:\Users\<seu usuario>\PriceSense (criada sozinha). Nao mexa nos arquivos dela na mao.
+- Cada computador tem os seus dados; o que voce cadastra nao aparece para os colegas.
+
+PRICEMETRICS
+- Na primeira vez, escolha o HTML do Pricing GMAT3 que esta no seu computador.
+- Para trocar o HTML ou subir a 1067/1082 do dia: botao Filtros (no topo) > abas de upload.
+
+SE ALGO DER ERRADO
+- Envie ao suporte os arquivos aplicativo.log e servidor.log da pasta C:\Users\<seu usuario>\AppData\Local\PriceSense
+  (cole %LOCALAPPDATA%\PriceSense na barra do Explorador de Arquivos).
+- Se a janela propria nao abrir neste PC, o PriceSense usa a janela de aplicativo do Edge (sem abas nem barra de endereco).
