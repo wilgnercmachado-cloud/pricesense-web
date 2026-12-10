@@ -30,7 +30,10 @@ jobs:
           Add-Content $pth "..\app"
           Invoke-WebRequest https://bootstrap.pypa.io/get-pip.py -OutFile get-pip.py
           montagem\python\python.exe get-pip.py --no-warn-script-location
+          montagem\python\python.exe -m pip install --no-warn-script-location setuptools wheel
+          if ($LASTEXITCODE -ne 0) { throw "pip setuptools" }
           montagem\python\python.exe -m pip install --no-warn-script-location -r requirements.txt pywebview
+          if ($LASTEXITCODE -ne 0) { throw "pip requirements" }
           montagem\python\python.exe -c "import streamlit, pandas, webview, bcrypt, openpyxl; print('ok', streamlit.__version__)"
 
       - name: Arquivos do programa
