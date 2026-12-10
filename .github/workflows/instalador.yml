@@ -68,6 +68,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "falha no Inno Setup" }
           Get-ChildItem saida
 
+      - name: Teste do instalador (instala e confere a janela do programa)
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem saida\*.exe)[0].FullName
+          Start-Process $exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=atalho" -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\PriceSense"
+          if (-not (Test-Path "$dir\python\pythonw.exe")) { throw "não instalou" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PriceSense.lnk")) { throw "sem atalho no menu Iniciar" }
+          & "$dir\python\python.exe" -c "import clr, webview; from webview.platforms import winforms; print('janela ok')"
+          if ($LASTEXITCODE -ne 0) { throw "janela do programa não carrega" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: PriceSense_Setup
