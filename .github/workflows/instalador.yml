@@ -107,7 +107,9 @@ jobs:
         with:
           tag_name: v1.1.${{ github.run_number }}
           name: PriceSense 1.1.${{ github.run_number }} (Windows)
-          body: Instalador do PriceSense para Windows. PriceSense-Setup: instala (não precisa de administrador). PriceSense_Portatil: extraia e abra \"Abrir PriceSense.bat\" (não instala nada; não precisa de Python).
+          body: >-
+            PriceSense-Setup instala o programa (não precisa de administrador).
+            PriceSense_Portatil não instala nada: extraia e abra Abrir PriceSense.bat (não precisa de Python).
           files: |
             saida/*.exe
             saida/*.zip
