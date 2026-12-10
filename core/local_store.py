@@ -1,486 +1,506 @@
-"""Banco do aplicativo para PC: imita o pedaço do cliente do Supabase que o site usa, gravando numa pasta do notebook.
+"""Banco em pasta (aplicativo para PC): imita o cliente do Supabase usado pelo PriceSense, gravando numa pasta
+compartilhada (ex.: pasta do SharePoint sincronizada pelo OneDrive em cada PC).
 
-- Tabelas: <pasta>/banco/<tabela>.json (lista de linhas). Ficam na memória e são gravadas no disco logo depois de cada
-  mudança (em segundo plano, juntando várias gravações seguidas) e ao fechar o programa.
-- Arquivos (Storage): <pasta>/arquivos/<bucket>/<caminho>.
-- Funções do banco (rpc): as mesmas do Supabase usadas pelo site (cadastro de produtos, proporções, linhas, unidades).
-
-Só um programa por pasta: cada notebook tem a sua pasta (C:\\Users\\<usuário>\\PriceSense).
+Como funciona
+- Tabelas: <pasta>/banco/<tabela>/<quem>.jsonl. Cada PC (usuário do Windows + nome do computador) grava SÓ no próprio
+  arquivo, acrescentando uma linha por operação (inserir, atualizar, apagar, upsert). Ninguém disputa o mesmo arquivo,
+  então o OneDrive nunca cria cópias em conflito. Para ler, juntam-se as linhas de todos os arquivos em ordem de horário.
+  <pasta>/banco/<tabela>/_base.jsonl guarda a carga inicial (ex.: dados copiados do Supabase).
+- Arquivos: <pasta>/arquivos/<bucket>/<caminho>, como arquivos comuns.
+- A leitura fica guardada na memória e só é refeita quando algum arquivo da tabela muda (data ou tamanho).
 """
 from __future__ import annotations
 
-import atexit
-import datetime as _dt
+import base64
+import datetime as dt
+import getpass
+import itertools
 import json
 import os
 import re
+import socket
 import threading
+import time
 import uuid
 from types import SimpleNamespace
 
-# padrões das colunas que o banco do site preenchia sozinho
-_PADRAO = {
-    "notificacoes": {"lida": False},
-    "relatorios": {"visualizacoes": 0},
-    "usuarios": {"status": "Pendente"},
-}
+_TRAVA = threading.RLock()
+_SEQ = itertools.count()
+_CACHE: dict[tuple, tuple] = {}          # (pasta, tabela) -> (assinatura dos arquivos, linhas)
 
 
 def _agora() -> str:
-    return _dt.datetime.now(_dt.timezone.utc).isoformat()
+    return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
-def _chave_ordem(v):
-    if v is None:
-        return (1, 0, "")
-    if isinstance(v, bool):
-        return (0, 0, int(v))
-    if isinstance(v, (int, float)):
-        return (0, 0, float(v))
-    return (0, 1, str(v))
-
-
-def _num(v):
+def autor() -> str:
+    """Quem grava: usuário do Windows + computador (um arquivo de registro por PC)."""
     try:
+        u = getpass.getuser()
+    except Exception:
+        u = "usuario"
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", f"{u}@{socket.gethostname()}")[:80]
+
+
+# ---------------------------------------------------------------- valores padrão das tabelas (como no Supabase)
+_AGORA = object()
+_UUID = object()
+_INT = object()
+PADROES: dict[str, dict] = {
+    "relatorios": {"id": _UUID, "categoria": "Geral", "tags": [], "visibilidade": "Todos", "usuarios_permitidos": [],
+                   "destaque": False, "visualizacoes": 0, "versao": 1, "criado_em": _AGORA, "atualizado_em": _AGORA,
+                   "partes": 1, "setores_permitidos": [], "estados_permitidos": [], "combinar_publico": "e"},
+    "relatorios_usuario": {"favorito": False},
+    "solicitacoes_cluster": {"id": _INT, "status": "Pendente", "criado_em": _AGORA},
+    "visoes_usuario": {"visao": {}, "atualizado_em": _AGORA},
+    "encartes_campanhas": {"itens": 0, "filiais": 0, "status": "pendente", "atualizado_em": _AGORA},
+    "backups_precificacao": {"criado_em": _AGORA, "resumo": {}},
+    "aprovacoes_upload": {"resumo": {}, "status": "pendente", "criado_em": _AGORA},
+    "trava_minima": {"atualizado_em": _AGORA},
+    "parametros_preco": {"filial": "", "curva_a": 100, "curva_b": 100, "curva_c": 100, "delta_acima": 25,
+                         "delta_abaixo": 15, "atualizado_em": _AGORA},
+    "blocks_comercial": {"ativo": True, "criado_em": _AGORA},
+    "sugestoes_preco": {"status": "pendente", "fora_parametros": False, "criado_em": _AGORA},
+    "notificacoes": {"lida": False, "criado_em": _AGORA},
+    "chat_mensagens": {"criado_em": _AGORA, "arquivos": []},
+    "chat_leituras": {"lido_em": _AGORA},
+    "precificacao_online": {"ativo": True, "iniciado_em": _AGORA, "versao": 0, "atualizado_em": _AGORA},
+    "precos_target": {"importado_em": _AGORA},
+    "target_flags": {"marcado": False, "atualizado_em": _AGORA},
+    "usuarios": {"acessos_dia": 0},
+}
+
+
+def _com_padroes(tabela: str, rec: dict) -> dict:
+    novo = dict(rec)
+    for c, v in PADROES.get(tabela, {}).items():
+        if novo.get(c) is None:
+            if v is _AGORA:
+                novo[c] = _agora()
+            elif v is _UUID:
+                novo[c] = str(uuid.uuid4())
+            elif v is _INT:
+                novo[c] = time.time_ns() // 1000 + next(_SEQ) % 1000          # único entre PCs na prática
+            else:
+                novo[c] = json.loads(json.dumps(v))
+    return novo
+
+
+# ---------------------------------------------------------------- comparação de valores (Postgres compara por tipo)
+def _num(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
         return float(v)
+    try:
+        return float(str(v))
     except (TypeError, ValueError):
         return None
 
 
-def _cmp(a, b) -> int | None:
-    """Compara como o Postgres compararia: números como número, o resto como texto (datas ISO comparam bem como texto)."""
-    if a is None or b is None:
-        return None
-    na, nb = _num(a), _num(b)
-    if na is not None and nb is not None and not isinstance(a, str) and not isinstance(b, str):
-        return (na > nb) - (na < nb)
-    if na is not None and nb is not None and (isinstance(a, (int, float)) or isinstance(b, (int, float))):
-        return (na > nb) - (na < nb)
-    sa, sb = str(a), str(b)
-    return (sa > sb) - (sa < sb)
-
-
 def _igual(a, b) -> bool:
+    if a == b:
+        return True
     if a is None or b is None:
-        return a is None and b is None
+        return False
     if isinstance(a, bool) or isinstance(b, bool):
         return str(a).lower() == str(b).lower()
     na, nb = _num(a), _num(b)
-    if na is not None and nb is not None:
+    if na is not None and nb is not None and not isinstance(a, str) and not isinstance(b, str):
         return na == nb
-    return str(a) == str(b)
+    return str(a) == str(b) or (na is not None and nb is not None and na == nb)
 
 
-def _like(v, padrao: str, sem_caixa: bool) -> bool:
-    if v is None:
+def _cmp(a, b) -> int:
+    na, nb = _num(a), _num(b)
+    if na is not None and nb is not None:
+        return (na > nb) - (na < nb)
+    sa, sb_ = str(a), str(b)
+    return (sa > sb_) - (sa < sb_)
+
+
+def _passa(r: dict, f: list) -> bool:
+    op, c, v = f
+    x = r.get(c)
+    if op == "eq":
+        return _igual(x, v)
+    if op == "neq":
+        return not _igual(x, v)
+    if op == "in":
+        return any(_igual(x, y) for y in v)
+    if op == "is":
+        return x is None if (v is None or str(v).lower() == "null") else _igual(x, v)
+    if x is None:
         return False
-    rx = "^" + re.escape(padrao).replace("%", ".*").replace("_", ".").replace(r"\%", ".*").replace(r"\_", ".") + "$"
-    return re.match(rx, str(v), re.I if sem_caixa else 0) is not None
+    if op == "gt":
+        return _cmp(x, v) > 0
+    if op == "gte":
+        return _cmp(x, v) >= 0
+    if op == "lt":
+        return _cmp(x, v) < 0
+    if op == "lte":
+        return _cmp(x, v) <= 0
+    return True
 
 
-class _Erro(Exception):
+# ---------------------------------------------------------------- aplicar operações (mesma regra na gravação e na leitura)
+def _aplicar(linhas: list[dict], op: dict) -> None:
+    tipo, filtros, carga = op.get("op"), op.get("f") or [], op.get("p")
+    if tipo == "insert":
+        linhas.extend(dict(r) for r in carga)
+    elif tipo == "upsert":
+        chaves = op.get("c") or []
+        indice = {tuple(str(r.get(c)) for c in chaves): i for i, r in enumerate(linhas)} if chaves else {}
+        for rec in carga:
+            k = tuple(str(rec.get(c)) for c in chaves)
+            if chaves and k in indice:
+                linhas[indice[k]].update(rec)
+            else:
+                indice[k] = len(linhas)
+                linhas.append(dict(rec))
+    elif tipo == "update":
+        for r in linhas:
+            if all(_passa(r, f) for f in filtros):
+                r.update(carga)
+    elif tipo == "delete":
+        linhas[:] = [r for r in linhas if not all(_passa(r, f) for f in filtros)]
+    elif tipo == "proporcoes":        # rpc atualizar_proporcoes: só produtos que já existem
+        novos = {str(x["id_produto"]): x for x in carga}
+        for r in linhas:
+            x = novos.get(str(r.get("id_produto")))
+            if x:
+                r.update({"id_pai": x.get("id_pai"), "proporcao": x.get("proporcao")})
+    elif tipo == "dim_import":        # rpc importar_dim_produto: atualiza quem existe (só campos preenchidos) e insere o resto
+        idx = {str(r.get("id_produto")): r for r in linhas}
+        for x in carga:
+            r = idx.get(str(x.get("id_produto")))
+            if r is not None:
+                r.update({k: v for k, v in x.items() if v is not None})
+            else:
+                novo = dict(x)
+                linhas.append(novo)
+                idx[str(x.get("id_produto"))] = novo
+    elif tipo == "dim_campo":         # rpc atualizar_linhas / preencher_unidades
+        campo, so_vazio = op.get("campo"), bool(op.get("so_vazio"))
+        novos = {str(x.get("id_produto")): str(x.get(campo) or "").strip().upper() for x in carga}
+        for r in linhas:
+            v = novos.get(str(r.get("id_produto")))
+            if v and not (so_vazio and (r.get(campo) or "")):
+                r[campo] = v
+    elif tipo == "mais_um":           # rpc incrementar_visualizacao
+        for r in linhas:
+            if all(_passa(r, f) for f in filtros):
+                r["visualizacoes"] = int(r.get("visualizacoes") or 0) + 1
+
+
+class Banco:
+    def __init__(self, pasta: str):
+        self.pasta = os.path.abspath(pasta)
+        self.quem = autor()
+
+    def _dir(self, tabela: str) -> str:
+        return os.path.join(self.pasta, "banco", re.sub(r"[^A-Za-z0-9_.-]", "_", tabela))
+
+    def _arquivos(self, tabela: str) -> list[tuple[str, int, int]]:
+        d = self._dir(tabela)
+        try:
+            nomes = sorted(n for n in os.listdir(d) if n.endswith(".jsonl"))
+        except FileNotFoundError:
+            return []
+        out = []
+        for n in nomes:
+            try:
+                s = os.stat(os.path.join(d, n))
+                out.append((n, s.st_mtime_ns, s.st_size))
+            except OSError:
+                pass
+        return out
+
+    def linhas(self, tabela: str) -> list[dict]:
+        """Estado atual da tabela (lista compartilhada; quem chama não deve alterar)."""
+        assinatura = tuple(self._arquivos(tabela))
+        chave = (self.pasta, tabela)
+        with _TRAVA:
+            guardado = _CACHE.get(chave)
+            if guardado and guardado[0] == assinatura:
+                return guardado[1]
+            ops = []
+            for nome, _, _ in assinatura:
+                try:
+                    with open(os.path.join(self._dir(tabela), nome), encoding="utf-8") as fh:
+                        for txt in fh:
+                            txt = txt.strip()
+                            if not txt:
+                                continue
+                            try:
+                                op = json.loads(txt)
+                            except ValueError:
+                                continue      # linha incompleta (o OneDrive ainda está trazendo o arquivo)
+                            if nome == "_base.jsonl":
+                                op.setdefault("t", "0")
+                            ops.append(op)
+                except OSError:
+                    continue
+            ops.sort(key=lambda o: (str(o.get("t", "")), str(o.get("a", "")), int(o.get("s", 0))))
+            linhas: list[dict] = []
+            for op in ops:
+                _aplicar(linhas, op)
+            _CACHE[chave] = (assinatura, linhas)
+            return linhas
+
+    def gravar(self, tabela: str, op: dict) -> None:
+        op = {"t": f"{time.time_ns():020d}", "a": self.quem, "s": next(_SEQ), **op}
+        txt = json.dumps(op, ensure_ascii=False, default=str, separators=(",", ":"))
+        with _TRAVA:
+            d = self._dir(tabela)
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, f"{self.quem}.jsonl"), "a", encoding="utf-8") as fh:
+                fh.write(txt + "\n")
+                fh.flush()
+                try:
+                    os.fsync(fh.fileno())
+                except OSError:
+                    pass
+
+    def carga_inicial(self, tabela: str, registros: list[dict]) -> None:
+        """Substitui a carga inicial (_base.jsonl) da tabela. Usado pela cópia do Supabase."""
+        d = self._dir(tabela)
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, "_base.jsonl.tmp")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            for i in range(0, len(registros), 5000):
+                fh.write(json.dumps({"t": "0", "a": "_base", "s": i, "op": "insert", "p": registros[i:i + 5000]},
+                                    ensure_ascii=False, default=str, separators=(",", ":")) + "\n")
+        os.replace(tmp, os.path.join(d, "_base.jsonl"))
+
+
+# ---------------------------------------------------------------- consultas no formato do cliente do Supabase
+class _Resposta(SimpleNamespace):
     pass
 
 
-class _Consulta:
-    def __init__(self, banco: "Cliente", tabela: str):
-        self.b, self.t = banco, tabela
-        self.op, self.cols, self.contar = "select", None, None
-        self.filtros: list = []
-        self.ordem: list = []
-        self.ini, self.fim = 0, None
-        self.valores = None
-        self.conflito = None
-        self.ignorar = False
+class Consulta:
+    def __init__(self, banco: Banco, tabela: str):
+        self.b, self.tabela = banco, tabela
+        self.filtros: list[list] = []
+        self.modo, self.carga, self.conflito = "select", None, []
+        self.colunas, self.contar, self.ordem, self.faixa = None, False, [], None
 
-    # ---------------------------------------------------------------- operações
-    def select(self, cols: str = "*", count=None, **_):
-        self.op, self.cols, self.contar = "select", cols, count
+    # filtros
+    def select(self, colunas: str = "*", count: str | None = None, **_k):
+        txt = (colunas or "*").strip()
+        self.colunas = None if txt == "*" else [c.strip() for c in txt.split(",") if c.strip()]
+        self.contar = bool(count)
         return self
 
-    def insert(self, linhas, **_):
-        self.op, self.valores = "insert", linhas
+    def eq(self, c, v): self.filtros.append(["eq", c, v]); return self
+    def neq(self, c, v): self.filtros.append(["neq", c, v]); return self
+    def gt(self, c, v): self.filtros.append(["gt", c, v]); return self
+    def gte(self, c, v): self.filtros.append(["gte", c, v]); return self
+    def lt(self, c, v): self.filtros.append(["lt", c, v]); return self
+    def lte(self, c, v): self.filtros.append(["lte", c, v]); return self
+    def in_(self, c, vs): self.filtros.append(["in", c, list(vs)]); return self
+    def is_(self, c, v): self.filtros.append(["is", c, None if v is None else str(v)]); return self
+    def order(self, c, desc=False, **_k): self.ordem.append((c, bool(desc))); return self
+    def limit(self, n, **_k): self.faixa = (0, int(n) - 1); return self
+    def range(self, a, b, **_k): self.faixa = (int(a), int(b)); return self
+
+    # escrita
+    def insert(self, rec, **_k): self.modo, self.carga = "insert", rec; return self
+    def update(self, campos, **_k): self.modo, self.carga = "update", campos; return self
+    def delete(self, **_k): self.modo = "delete"; return self
+
+    def upsert(self, rec, on_conflict: str = "", **_k):
+        self.modo, self.carga = "upsert", rec
+        self.conflito = [c.strip() for c in (on_conflict or "").split(",") if c.strip()]
         return self
-
-    def upsert(self, linhas, on_conflict: str = "", ignore_duplicates: bool = False, **_):
-        self.op, self.valores, self.conflito, self.ignorar = "upsert", linhas, on_conflict, ignore_duplicates
-        return self
-
-    def update(self, campos: dict, **_):
-        self.op, self.valores = "update", campos
-        return self
-
-    def delete(self, **_):
-        self.op = "delete"
-        return self
-
-    # ---------------------------------------------------------------- filtros
-    def _f(self, fn):
-        self.filtros.append(fn)
-        return self
-
-    def eq(self, c, v):
-        return self._f(lambda r: _igual(r.get(c), v))
-
-    def neq(self, c, v):
-        return self._f(lambda r: r.get(c) is not None and not _igual(r.get(c), v))
-
-    def in_(self, c, vs):
-        vs = list(vs)
-        return self._f(lambda r: any(_igual(r.get(c), v) for v in vs))
-
-    def is_(self, c, v):
-        if v is None or str(v).lower() == "null":
-            return self._f(lambda r: r.get(c) is None)
-        return self._f(lambda r: _igual(r.get(c), v))
-
-    def gt(self, c, v):
-        return self._f(lambda r: (_cmp(r.get(c), v) or 0) > 0)
-
-    def gte(self, c, v):
-        return self._f(lambda r: _cmp(r.get(c), v) is not None and _cmp(r.get(c), v) >= 0)
-
-    def lt(self, c, v):
-        return self._f(lambda r: (_cmp(r.get(c), v) or 0) < 0)
-
-    def lte(self, c, v):
-        return self._f(lambda r: _cmp(r.get(c), v) is not None and _cmp(r.get(c), v) <= 0)
-
-    def like(self, c, p):
-        return self._f(lambda r: _like(r.get(c), p, False))
-
-    def ilike(self, c, p):
-        return self._f(lambda r: _like(r.get(c), p, True))
-
-    def match(self, d: dict):
-        for c, v in d.items():
-            self.eq(c, v)
-        return self
-
-    def contains(self, c, v):
-        def f(r):
-            x = r.get(c)
-            if isinstance(x, list):
-                return all(i in x for i in (v if isinstance(v, list) else [v]))
-            if isinstance(x, dict) and isinstance(v, dict):
-                return all(x.get(k) == w for k, w in v.items())
-            return False
-        return self._f(f)
-
-    def filter(self, c, op, v):
-        return getattr(self, {"in": "in_", "is": "is_"}.get(op, op))(c, v)
-
-    # ---------------------------------------------------------------- ordem e páginas
-    def order(self, c, desc: bool = False, **_):
-        self.ordem.append((c, desc))
-        return self
-
-    def limit(self, n):
-        self.fim = self.ini + int(n) - 1
-        return self
-
-    def range(self, a, b):
-        self.ini, self.fim = int(a), int(b)
-        return self
-
-    def single(self):
-        self.fim = self.ini
-        return self
-
-    maybe_single = single
-
-    # ---------------------------------------------------------------- execução
-    def _filtrar(self, linhas):
-        return [r for r in linhas if all(f(r) for f in self.filtros)]
-
-    def _projetar(self, r: dict) -> dict:
-        if not self.cols or self.cols.strip() == "*":
-            return dict(r)
-        return {c: r.get(c) for c in (x.strip() for x in self.cols.split(",")) if c}
 
     def execute(self):
-        with self.b.trava:
-            linhas = self.b._tabela(self.t)
-            if self.op == "select":
-                achadas = self._filtrar(linhas)
-                for c, desc in reversed(self.ordem):
-                    achadas.sort(key=lambda r: _chave_ordem(r.get(c)), reverse=desc)
-                total = len(achadas)
-                achadas = achadas[self.ini: None if self.fim is None else self.fim + 1]
-                return SimpleNamespace(data=[self._projetar(r) for r in achadas], count=total if self.contar else None)
-            if self.op == "insert":
-                novas = [self.b._completar(self.t, dict(r)) for r in (self.valores if isinstance(self.valores, list) else [self.valores])]
-                linhas.extend(novas)
-                self.b._mudou(self.t)
-                return SimpleNamespace(data=[dict(r) for r in novas], count=None)
-            if self.op == "upsert":
-                chaves = [c.strip() for c in (self.conflito or "id").split(",") if c.strip()]
-                idx = {tuple(str(r.get(c)) for c in chaves): r for r in linhas}
-                saida = []
-                for r in (self.valores if isinstance(self.valores, list) else [self.valores]):
-                    k = tuple(str(r.get(c)) for c in chaves)
-                    atual = idx.get(k)
-                    if atual is not None:
-                        if not self.ignorar:
-                            atual.update(r)
-                        saida.append(dict(atual))
-                    else:
-                        nova = self.b._completar(self.t, dict(r))
-                        linhas.append(nova)
-                        idx[k] = nova
-                        saida.append(dict(nova))
-                self.b._mudou(self.t)
-                return SimpleNamespace(data=saida, count=None)
-            if self.op == "update":
-                achadas = self._filtrar(linhas)
-                for r in achadas:
-                    r.update(self.valores)
-                if achadas:
-                    self.b._mudou(self.t)
-                return SimpleNamespace(data=[dict(r) for r in achadas], count=None)
-            if self.op == "delete":
-                fora = self._filtrar(linhas)
-                if fora:
-                    ids = {id(r) for r in fora}
-                    linhas[:] = [r for r in linhas if id(r) not in ids]
-                    self.b._mudou(self.t)
-                return SimpleNamespace(data=[dict(r) for r in fora], count=None)
-        raise _Erro(f"operação desconhecida: {self.op}")
+        t = self.tabela
+        if self.modo in ("insert", "upsert"):
+            recs = self.carga if isinstance(self.carga, list) else [self.carga]
+            recs = [_com_padroes(t, json.loads(json.dumps(r, default=str))) for r in recs]
+            if self.modo == "upsert" and not self.conflito:
+                self.conflito = ["id"]
+            self.b.gravar(t, {"op": self.modo, "p": recs, "c": self.conflito})
+            return _Resposta(data=recs, count=None)
+        if self.modo == "update":
+            campos = json.loads(json.dumps(self.carga, default=str))
+            afetadas = [dict(r, **campos) for r in self.b.linhas(t) if all(_passa(r, f) for f in self.filtros)]
+            self.b.gravar(t, {"op": "update", "f": self.filtros, "p": campos})
+            return _Resposta(data=afetadas, count=None)
+        if self.modo == "delete":
+            afetadas = [dict(r) for r in self.b.linhas(t) if all(_passa(r, f) for f in self.filtros)]
+            self.b.gravar(t, {"op": "delete", "f": self.filtros})
+            return _Resposta(data=afetadas, count=None)
+        alvo = [r for r in self.b.linhas(t) if all(_passa(r, f) for f in self.filtros)]
+        total = len(alvo)
+        for c, desc in reversed(self.ordem):
+            vazios = [r for r in alvo if r.get(c) is None]
+            cheios = [r for r in alvo if r.get(c) is not None]
+            numericos = all(_num(r.get(c)) is not None and not isinstance(r.get(c), str) for r in cheios)
+            cheios.sort(key=(lambda r: _num(r.get(c))) if numericos else (lambda r: str(r.get(c))), reverse=desc)
+            alvo = vazios + cheios if desc else cheios + vazios          # como no Postgres: nulos no fim (crescente) ou no início (decrescente)
+        if self.faixa:
+            alvo = alvo[self.faixa[0]:self.faixa[1] + 1]
+        if self.colunas:
+            dados = [{c: r.get(c) for c in self.colunas} for r in alvo]
+        else:
+            dados = [dict(r) for r in alvo]
+        return _Resposta(data=dados, count=total if self.contar else None)
 
 
-class _Balde:
-    """Storage: arquivos em <pasta>/arquivos/<bucket>/<caminho>."""
+class _Rpc:
+    def __init__(self, banco: Banco, nome: str, params: dict):
+        self.b, self.nome, self.params = banco, nome, params or {}
 
-    def __init__(self, raiz: str):
-        self.raiz = raiz
+    def execute(self):
+        if self.nome == "atualizar_proporcoes":
+            dados = list(self.params.get("dados") or [])
+            self.b.gravar("dim_produto", {"op": "proporcoes", "p": dados})
+            existentes = {str(r.get("id_produto")) for r in self.b.linhas("dim_produto")}
+            return _Resposta(data=sum(1 for x in dados if str(x.get("id_produto")) in existentes))
+        if self.nome == "importar_dim_produto":
+            dados = [{k: v for k, v in x.items()} for x in (self.params.get("dados") or []) if x.get("id_produto") is not None]
+            existentes = {str(r.get("id_produto")) for r in self.b.linhas("dim_produto")}
+            self.b.gravar("dim_produto", {"op": "dim_import", "p": dados})
+            atual = sum(1 for x in dados if str(x["id_produto"]) in existentes)
+            return _Resposta(data={"inseridos": len(dados) - atual, "atualizados": atual, "ignorados": 0})
+        if self.nome in ("atualizar_linhas", "preencher_unidades"):
+            campo = "linha" if self.nome == "atualizar_linhas" else "unidade_medida"
+            dados = list(self.params.get("dados") or [])
+            self.b.gravar("dim_produto", {"op": "dim_campo", "campo": campo, "so_vazio": self.nome == "preencher_unidades", "p": dados})
+            return _Resposta(data=len(dados))
+        if self.nome == "incrementar_visualizacao":
+            self.b.gravar("relatorios", {"op": "mais_um", "f": [["eq", "id", self.params.get("rid")]]})
+            return _Resposta(data=None)
+        raise RuntimeError(f"Função {self.nome} não existe no banco em pasta.")
 
-    def _arq(self, caminho: str) -> str:
+
+# ---------------------------------------------------------------- arquivos (Storage)
+class Balde:
+    def __init__(self, banco: Banco, nome: str):
+        self.raiz = os.path.join(banco.pasta, "arquivos", re.sub(r"[^A-Za-z0-9_.-]", "_", nome))
+
+    def _caminho(self, caminho: str) -> str:
         partes = [p for p in str(caminho).replace("\\", "/").split("/") if p not in ("", ".", "..")]
         return os.path.join(self.raiz, *partes)
 
-    def upload(self, caminho, conteudo, opcoes=None, file_options=None, **_):
-        alvo = self._arq(caminho)
+    def upload(self, path, file, file_options=None, **_k):
+        alvo = self._caminho(path)
         os.makedirs(os.path.dirname(alvo), exist_ok=True)
-        if hasattr(conteudo, "read"):
-            conteudo = conteudo.read()
-        if isinstance(conteudo, str):
-            if os.path.isfile(conteudo):
-                with open(conteudo, "rb") as f:
-                    conteudo = f.read()
-            else:
-                conteudo = conteudo.encode()
-        tmp = alvo + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(conteudo)
+        dados = file if isinstance(file, (bytes, bytearray)) else open(file, "rb").read()
+        tmp = f"{alvo}.{autor()}.tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(bytes(dados))
         os.replace(tmp, alvo)
-        return SimpleNamespace(path=caminho)
+        return _Resposta(path=path)
 
     update = upload
 
-    def download(self, caminho, **_):
-        try:
-            with open(self._arq(caminho), "rb") as f:
-                return f.read()
-        except OSError as exc:
-            raise _Erro(f"Arquivo não encontrado: {caminho}") from exc
+    def download(self, path, *_a, **_k) -> bytes:
+        alvo = self._caminho(path)
+        if not os.path.isfile(alvo):
+            raise FileNotFoundError(f"Arquivo não encontrado na pasta: {path}")
+        with open(alvo, "rb") as fh:
+            return fh.read()
 
-    def list(self, pasta: str = "", opcoes=None, **_):
-        opcoes = opcoes or {}
-        base = self._arq(pasta)
-        if not os.path.isdir(base):
-            return []
-        busca = str(opcoes.get("search") or "")
-        saida = []
-        for nome in sorted(os.listdir(base)):
-            if busca and busca not in nome:
-                continue
-            p = os.path.join(base, nome)
-            if nome.endswith(".tmp"):
-                continue
-            if os.path.isdir(p):
-                saida.append({"name": nome, "id": None, "metadata": None})
-                continue
-            st = os.stat(p)
-            quando = _dt.datetime.fromtimestamp(st.st_mtime, _dt.timezone.utc).isoformat()
-            saida.append({"name": nome, "id": nome, "updated_at": quando, "created_at": quando,
-                          "metadata": {"size": st.st_size, "eTag": f"{int(st.st_mtime_ns)}-{st.st_size}"}})
-        return saida[: int(opcoes.get("limit") or 1000)]
-
-    def remove(self, caminhos, **_):
-        for c in caminhos or []:
+    def remove(self, paths):
+        for p in paths if isinstance(paths, (list, tuple)) else [paths]:
             try:
-                os.remove(self._arq(c))
+                os.remove(self._caminho(p))
             except OSError:
                 pass
         return []
 
-    def create_signed_url(self, caminho, segundos=3600, **_):
-        return {"signedURL": "", "signedUrl": ""}
+    def list(self, path: str = "", options: dict | None = None, *_a, **_k):
+        d = self._caminho(path or "")
+        busca = str((options or {}).get("search") or "")
+        limite = int((options or {}).get("limit") or 1000)
+        try:
+            nomes = sorted(os.listdir(d))
+        except FileNotFoundError:
+            return []
+        out = []
+        for n in nomes:
+            if n.endswith(".tmp") or (busca and busca not in n):
+                continue
+            p = os.path.join(d, n)
+            if os.path.isdir(p):
+                out.append({"name": n, "id": None, "updated_at": None, "created_at": None, "metadata": None})
+                continue
+            s = os.stat(p)
+            quando = dt.datetime.fromtimestamp(s.st_mtime, dt.timezone.utc).isoformat()
+            out.append({"name": n, "id": n, "updated_at": quando, "created_at": quando,
+                        "metadata": {"size": s.st_size, "eTag": f"{s.st_mtime_ns}-{s.st_size}"}})
+        return out[:limite]
 
-    def get_public_url(self, caminho, **_):
-        return ""
+    def create_signed_url(self, path, expires_in=3600, *_a, **_k):
+        """No PC não há servidor de arquivos: o link carrega o próprio conteúdo (o navegador lê direto)."""
+        b64 = base64.b64encode(self.download(path)).decode("ascii")
+        return {"signedURL": "data:application/octet-stream;base64," + b64}
 
 
-class _Storage:
-    def __init__(self, raiz: str):
-        self.raiz = raiz
-
-    def from_(self, bucket: str) -> _Balde:
-        return _Balde(os.path.join(self.raiz, bucket))
+# ---------------------------------------------------------------- dados que já vêm com o programa
+DADOS_INICIAIS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados_iniciais")
 
 
-class _Rpc:
-    def __init__(self, banco: "Cliente", nome: str, params: dict):
-        self.b, self.nome, self.p = banco, nome, params or {}
-
-    def execute(self):
-        fn = getattr(self.b, "_rpc_" + self.nome, None)
-        if fn is None:
-            raise _Erro(f"função {self.nome} não existe no aplicativo para PC")
-        with self.b.trava:
-            return SimpleNamespace(data=fn(self.p), count=None)
+def _semear(pasta: str) -> None:
+    """Primeira abertura num notebook: copia para a pasta do usuário as tabelas e arquivos que vêm com o programa
+    (app/dados_iniciais/banco e app/dados_iniciais/arquivos). Só copia o que ainda não existe: nada do usuário é trocado."""
+    if not os.path.isdir(DADOS_INICIAIS):
+        return
+    import shutil
+    origem = os.path.join(DADOS_INICIAIS, "banco")
+    if os.path.isdir(origem):
+        for t in os.listdir(origem):
+            destino = os.path.join(pasta, "banco", t)
+            if os.path.isdir(os.path.join(origem, t)) and not os.path.exists(destino):
+                try:
+                    shutil.copytree(os.path.join(origem, t), destino)
+                except OSError:
+                    pass
+    origem = os.path.join(DADOS_INICIAIS, "arquivos")
+    for raiz, _, arquivos in os.walk(origem):
+        for n in arquivos:
+            destino = os.path.join(pasta, "arquivos", os.path.relpath(raiz, origem), n)
+            if not os.path.exists(destino):
+                os.makedirs(os.path.dirname(destino), exist_ok=True)
+                try:
+                    shutil.copy2(os.path.join(raiz, n), destino)
+                except OSError:
+                    pass
 
 
 class Cliente:
+    """Mesmo jeito de usar do cliente do Supabase: .table(), .storage.from_(), .rpc()."""
+
     def __init__(self, pasta: str):
-        self.pasta = pasta
-        self.dir_banco = os.path.join(pasta, "banco")
-        os.makedirs(self.dir_banco, exist_ok=True)
-        os.makedirs(os.path.join(pasta, "arquivos"), exist_ok=True)
-        self.trava = threading.RLock()
-        self._tabs: dict[str, list] = {}
-        self._sujas: set[str] = set()
-        self._timer = None
-        self.storage = _Storage(os.path.join(pasta, "arquivos"))
-        atexit.register(self.gravar)
-
-    # ---------------------------------------------------------------- tabelas em disco
-    def _arquivo(self, tabela: str) -> str:
-        return os.path.join(self.dir_banco, re.sub(r"[^\w.-]", "_", tabela) + ".json")
-
-    def _tabela(self, tabela: str) -> list:
-        t = self._tabs.get(tabela)
-        if t is None:
-            try:
-                with open(self._arquivo(tabela), encoding="utf-8") as f:
-                    t = json.load(f)
-            except (OSError, ValueError):
-                t = []
-            self._tabs[tabela] = t
-        return t
-
-    def _completar(self, tabela: str, r: dict) -> dict:
-        for c, v in _PADRAO.get(tabela, {}).items():
-            r.setdefault(c, v)
-        if "id" not in r or r["id"] is None:
-            r["id"] = str(uuid.uuid4())
-        r.setdefault("criado_em", _agora())
-        return r
-
-    def _mudou(self, tabela: str) -> None:
-        self._sujas.add(tabela)
-        if self._timer is None:
-            self._timer = threading.Timer(1.0, self.gravar)
-            self._timer.daemon = True
-            self._timer.start()
-
-    def gravar(self) -> None:
-        with self.trava:
-            self._timer = None
-            for t in list(self._sujas):
-                alvo = self._arquivo(t)
-                tmp = alvo + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(self._tabs.get(t, []), f, ensure_ascii=False, default=str)
-                os.replace(tmp, alvo)
-            self._sujas.clear()
+        _semear(pasta)
+        self.banco = Banco(pasta)
+        self.storage = SimpleNamespace(from_=lambda nome: Balde(self.banco, nome))
 
     def tabelas(self) -> dict[str, int]:
-        """Tabelas gravadas e quantas linhas cada uma tem (tela de dados do PC)."""
-        with self.trava:
-            nomes = {n[:-5] for n in os.listdir(self.dir_banco) if n.endswith(".json")} | set(self._tabs)
-            return {n: len(self._tabela(n)) for n in sorted(nomes)}
+        """Tabelas da pasta e quantas linhas cada uma tem (Administração > Sistema)."""
+        d = os.path.join(self.banco.pasta, "banco")
+        try:
+            nomes = sorted(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
+        except FileNotFoundError:
+            return {}
+        return {n: len(self.banco.linhas(n)) for n in nomes}
 
     def substituir(self, tabela: str, linhas: list[dict]) -> int:
-        """Troca o conteúdo inteiro de uma tabela (importação dos CSV exportados do Supabase)."""
-        with self.trava:
-            self._tabs[tabela] = linhas
-            self._mudou(tabela)
-        self.gravar()
+        """Troca a carga inicial da tabela (CSV exportado do Supabase); o que for feito no programa continua por cima."""
+        self.banco.carga_inicial(tabela, linhas)
         return len(linhas)
 
-    # ---------------------------------------------------------------- interface do cliente do Supabase
-    def table(self, nome: str) -> _Consulta:
-        return _Consulta(self, nome)
+    def gravar(self) -> None:
+        """Cada operação já vai para o disco na hora (compatibilidade)."""
+
+    def table(self, nome: str) -> Consulta:
+        return Consulta(self.banco, nome)
 
     from_ = table
 
     def rpc(self, nome: str, params: dict | None = None) -> _Rpc:
-        return _Rpc(self, nome, params or {})
-
-    # ---------------------------------------------------------------- funções do banco (as mesmas do Supabase)
-    def _dim(self) -> tuple[list, dict]:
-        t = self._tabela("dim_produto")
-        return t, {str(r.get("id_produto")): r for r in t}
-
-    def _rpc_importar_dim_produto(self, p):
-        campos = ("id_fornecedor", "produto", "departamento", "id_categoria_comercial", "categoria_comercial", "id_marca",
-                  "marca", "id_pai", "proporcao", "linha", "unidade_medida", "secaoprice", "estrategia")
-        t, idx = self._dim()
-        ins = upd = 0
-        for r in p.get("dados") or []:
-            if r.get("id_produto") is None:
-                continue
-            atual = idx.get(str(r["id_produto"]))
-            if atual is not None:
-                for c in campos:
-                    if r.get(c) is not None:
-                        atual[c] = r[c]
-                upd += 1
-            else:
-                nova = {"id_produto": r["id_produto"], **{c: r.get(c) for c in campos}}
-                t.append(nova)
-                idx[str(r["id_produto"])] = nova
-                ins += 1
-        self._mudou("dim_produto")
-        return {"inseridos": ins, "atualizados": upd, "ignorados": 0}
-
-    def _rpc_atualizar_proporcoes(self, p):
-        _, idx = self._dim()
-        n = 0
-        for d in p.get("dados") or []:
-            r = idx.get(str(d.get("id_produto")))
-            if r is not None:
-                r["id_pai"], r["proporcao"] = d.get("id_pai"), d.get("proporcao")
-                n += 1
-        self._mudou("dim_produto")
-        return n
-
-    def _rpc_atualizar_linhas(self, p):
-        _, idx = self._dim()
-        n = 0
-        for d in p.get("dados") or []:
-            r, ln = idx.get(str(d.get("id_produto"))), str(d.get("linha") or "").strip().upper()
-            if r is not None and ln:
-                r["linha"] = ln
-                n += 1
-        self._mudou("dim_produto")
-        return n
-
-    def _rpc_preencher_unidades(self, p):
-        _, idx = self._dim()
-        n = 0
-        for d in p.get("dados") or []:
-            r, un = idx.get(str(d.get("id_produto"))), str(d.get("unidade_medida") or "").strip().upper()
-            if r is not None and un and not (r.get("unidade_medida") or ""):
-                r["unidade_medida"] = un
-                n += 1
-        self._mudou("dim_produto")
-        return n
-
-    def _rpc_incrementar_visualizacao(self, p):
-        for r in self._tabela("relatorios"):
-            if str(r.get("id")) == str(p.get("rid")):
-                r["visualizacoes"] = int(r.get("visualizacoes") or 0) + 1
-                self._mudou("relatorios")
-        return None
+        return _Rpc(self.banco, nome, params or {})
