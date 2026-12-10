@@ -27,6 +27,8 @@ from types import SimpleNamespace
 _TRAVA = threading.RLock()
 _SEQ = itertools.count()
 _CACHE: dict[tuple, tuple] = {}          # (pasta, tabela) -> (assinatura dos arquivos, linhas)
+_VER: dict[tuple, int] = {}              # versão da tabela na memória (muda a cada releitura ou gravação)
+_INDICES: dict[tuple, dict] = {}         # (pasta, tabela, coluna, versão) -> valor -> [(posição, linha)]
 
 
 def _agora() -> str:
@@ -119,6 +121,24 @@ def _cmp(a, b) -> int:
     return (sa > sb_) - (sa < sb_)
 
 
+def _chave(v):
+    """Chave para comparar como _igual (número como número, texto como texto) dentro de um conjunto."""
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return "b:" + str(v).lower()
+    n = _num(v)
+    return ("n", n) if n is not None else "s:" + str(v)
+
+
+class _Conj(list):
+    """Lista do filtro in_ com um conjunto pronto: com o cadastro inteiro (centenas de mil produtos) a comparação
+    um a um levava minutos e a PriceMetrics ficava só carregando."""
+    def __init__(self, itens):
+        super().__init__(itens)
+        self.k = {_chave(x) for x in self}
+
+
 def _passa(r: dict, f: list) -> bool:
     op, c, v = f
     x = r.get(c)
@@ -127,7 +147,9 @@ def _passa(r: dict, f: list) -> bool:
     if op == "neq":
         return not _igual(x, v)
     if op == "in":
-        return any(_igual(x, y) for y in v)
+        if not isinstance(v, _Conj):
+            v = f[2] = _Conj(v)
+        return _chave(x) in v.k
     if op == "is":
         return x is None if (v is None or str(v).lower() == "null") else _igual(x, v)
     if x is None:
@@ -224,6 +246,7 @@ class Banco:
             guardado = _CACHE.get(chave)
             if guardado and guardado[0] == assinatura:
                 return guardado[1]
+            _VER[chave] = _VER.get(chave, 0) + 1
             ops = []
             for nome, _, _ in assinatura:
                 try:
@@ -248,10 +271,28 @@ class Banco:
             _CACHE[chave] = (assinatura, linhas)
             return linhas
 
+    def indice(self, tabela: str, coluna: str) -> dict:
+        """Linhas da tabela agrupadas pelo valor da coluna (busca por id sem varrer o cadastro inteiro)."""
+        linhas = self.linhas(tabela)
+        chave = (self.pasta, tabela, coluna, _VER.get((self.pasta, tabela), 0))
+        with _TRAVA:
+            ind = _INDICES.get(chave)
+            if ind is None:
+                ind = {}
+                for pos, r in enumerate(linhas):
+                    ind.setdefault(_chave(r.get(coluna)), []).append((pos, r))
+                for k in [k for k in _INDICES if k[:3] == chave[:3]]:
+                    _INDICES.pop(k, None)
+                _INDICES[chave] = ind
+            return ind
+
     def gravar(self, tabela: str, op: dict) -> None:
         op = {"t": f"{time.time_ns():020d}", "a": self.quem, "s": next(_SEQ), **op}
         txt = json.dumps(op, ensure_ascii=False, default=str, separators=(",", ":"))
+        chave = (self.pasta, tabela)
         with _TRAVA:
+            guardado = _CACHE.get(chave)
+            em_dia = bool(guardado) and guardado[0] == tuple(self._arquivos(tabela))
             d = self._dir(tabela)
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, f"{self.quem}.jsonl"), "a", encoding="utf-8") as fh:
@@ -261,6 +302,11 @@ class Banco:
                     os.fsync(fh.fileno())
                 except OSError:
                     pass
+            # a tabela guardada na memória recebe a mesma operação: não precisa reler o arquivo inteiro a cada gravação
+            if em_dia:
+                _aplicar(guardado[1], json.loads(txt))
+                _CACHE[chave] = (tuple(self._arquivos(tabela)), guardado[1])
+                _VER[chave] = _VER.get(chave, 0) + 1
 
     def carga_inicial(self, tabela: str, registros: list[dict]) -> None:
         """Substitui a carga inicial (_base.jsonl) da tabela. Usado pela cópia do Supabase."""
@@ -299,7 +345,7 @@ class Consulta:
     def gte(self, c, v): self.filtros.append(["gte", c, v]); return self
     def lt(self, c, v): self.filtros.append(["lt", c, v]); return self
     def lte(self, c, v): self.filtros.append(["lte", c, v]); return self
-    def in_(self, c, vs): self.filtros.append(["in", c, list(vs)]); return self
+    def in_(self, c, vs): self.filtros.append(["in", c, _Conj(vs)]); return self
     def is_(self, c, v): self.filtros.append(["is", c, None if v is None else str(v)]); return self
     def order(self, c, desc=False, **_k): self.ordem.append((c, bool(desc))); return self
     def limit(self, n, **_k): self.faixa = (0, int(n) - 1); return self
@@ -333,7 +379,14 @@ class Consulta:
             afetadas = [dict(r) for r in self.b.linhas(t) if all(_passa(r, f) for f in self.filtros)]
             self.b.gravar(t, {"op": "delete", "f": self.filtros})
             return _Resposta(data=afetadas, count=None)
-        alvo = [r for r in self.b.linhas(t) if all(_passa(r, f) for f in self.filtros)]
+        base = self.b.linhas(t)
+        idx_f = next((f for f in self.filtros if f[0] in ("in", "eq") and f[2] is not None), None)
+        if idx_f is not None and len(base) > 5000:
+            ind = self.b.indice(t, idx_f[1])
+            vals = idx_f[2] if idx_f[0] == "in" else [idx_f[2]]
+            cand = sorted((par for k in {_chave(v) for v in vals} for par in ind.get(k, ())), key=lambda par: par[0])
+            base = [r for _, r in cand]
+        alvo = [r for r in base if all(_passa(r, f) for f in self.filtros)]
         total = len(alvo)
         for c, desc in reversed(self.ordem):
             vazios = [r for r in alvo if r.get(c) is None]
