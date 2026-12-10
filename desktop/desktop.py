@@ -106,7 +106,11 @@ def iniciar_servidor() -> tuple[subprocess.Popen | None, str]:
 SPLASH_BASE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;font-family:'Segoe UI',Arial,sans-serif;background:#0B1020;color:#E8ECF7;overflow:hidden}
 .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
-.logo{display:flex;align-items:center;gap:14px;font-size:34px;font-weight:600;letter-spacing:-.5px}
+.logo{display:flex;flex-direction:column;align-items:center;gap:14px;font-size:34px;font-weight:600;letter-spacing:-.5px}
+.fox{width:96px;height:96px;display:grid;place-items:center;border-radius:28px;background:radial-gradient(circle at 50% 45%,rgba(79,99,255,.22),rgba(79,99,255,0) 70%);animation:resp 2.8s ease-in-out infinite}
+.fox svg{width:76px;height:76px;animation:pisca 5.6s ease-in-out infinite}
+@keyframes resp{0%,100%{transform:scale(1);filter:drop-shadow(0 0 0 rgba(79,99,255,0))}50%{transform:scale(1.07);filter:drop-shadow(0 0 18px rgba(79,99,255,.45))}}
+@keyframes pisca{0%,46%,54%,100%{opacity:1}50%{opacity:.85}}
 .barra{width:280px;height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
 .barra i{display:block;width:40%;height:100%;border-radius:4px;background:linear-gradient(90deg,#2D4BFF,#2BD99F);
 animation:vai 1.2s ease-in-out infinite}
@@ -114,21 +118,19 @@ animation:vai 1.2s ease-in-out infinite}
 .msg{font-size:14px;color:#9AA4BF}
 .erro{color:#FF8A8A;font-size:14px;max-width:560px;text-align:center;display:none}
 </style></head><body><div class="c">
-<div class="logo">__MARCA__PriceSense</div>
+<div class="logo"><div class="fox">__MARCA__</div>PriceSense</div>
 <div class="barra"><i></i></div>
 <div class="msg" id="msg">Abrindo o PriceSense…</div>
 <div class="erro" id="erro"></div>
 </div></body></html>"""
 
 
+MARCA_SVG = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' width='40' height='40'><title>PriceSense</title><g transform='translate(-2.88 -1.86) scale(0.714)'><path d='M12 22 L12 4 L28 19 Z' fill='#4F63FF'/><path d='M52 22 L52 4 L36 19 Z' fill='#4F63FF'/><path d='M15 17 L15 10 L22 17 Z M49 17 L49 10 L42 17 Z' fill='#0B1A4A'/><path d='M9 22 a4 4 0 0 1 4 -4 H51 a4 4 0 0 1 4 4 V35 L34.7 57.2 a3.7 3.7 0 0 1 -5.4 0 L9 35 Z' fill='#4F63FF'/><path d='M14 35 C21 35 27 38.5 32 45 C37 38.5 43 35 50 35 L34.7 52 a3.7 3.7 0 0 1 -5.4 0 Z' fill='#fff'/><path d='M18.5 30.5 L27 28 L25.5 32.6 Z' fill='#0B1A4A'/><path d='M45.5 30.5 L37 28 L38.5 32.6 Z' fill='#0B1A4A'/><circle cx='32' cy='50' r='3.8' fill='#0B1A4A'/><circle cx='32' cy='50' r='1.5' fill='#fff'/></g></svg>"""
+
+
 def _marca() -> str:
-    """Raposa do PriceSense (assets/marca_dark.svg) na tela de carregamento."""
-    try:
-        with open(os.path.join(APP, "assets", "marca_dark.svg"), encoding="utf-8") as f:
-            svg = f.read()
-        return svg.replace("width='40' height='40'", "width='56' height='56'", 1)
-    except OSError:
-        return ""
+    """Raposa do PriceSense (a mesma de assets/marca_dark.svg) respirando em cima do nome na tela de carregamento."""
+    return MARCA_SVG
 
 
 SPLASH = SPLASH_BASE.replace("__MARCA__", _marca())

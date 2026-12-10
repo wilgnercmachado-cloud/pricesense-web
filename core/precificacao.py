@@ -185,6 +185,7 @@ def payload(b: pd.DataFrame, hist: dict | None = None, props: pd.DataFrame | Non
         "trava": r2(col("trava_min")),
         "cesta": [1 if str(x) == "CESTA" else 0 for x in col("Cesta")],
         "dfim": [int(x) for x in col("data_fim").fillna(0)],
+        "p82": [int(x) for x in col("pdv_1082").fillna(0)],
         "un": [round(float(x), 1) for x in un], "venda": [round(float(x)) for x in venda],
         "tcol": _tipo_coleta(col("Tipo de preço").astype(str)),
         "subst": [int(x) for x in col("pai_subst").fillna(0)],

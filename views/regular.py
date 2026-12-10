@@ -174,6 +174,17 @@ def base_atual() -> tuple[pd.DataFrame, dict, dict] | None:
     return df, meta, rel
 
 
+def _dia_1082(meta: dict) -> str:
+    """dd/mm (horário da Bahia) do último envio da 1082: o PDV dela entra como mais um dia no histórico da mesa."""
+    em = (meta.get("p1082") or {}).get("em")
+    if not em:
+        return ""
+    try:
+        return (pd.Timestamp(em).tz_convert("America/Bahia") if pd.Timestamp(em).tzinfo else pd.Timestamp(em)).strftime("%d/%m")
+    except Exception:
+        return ""
+
+
 @st.cache_resource(show_spinner=False, max_entries=1)
 def _com_1082(base_id: str, em_1082: str, _df: pd.DataFrame, _pacote: dict) -> tuple[pd.DataFrame, int]:
     """Base do HTML com o PDV da 1082 nas lojas enviadas (cópia; o HTML em cache não muda)."""
@@ -1057,7 +1068,10 @@ def render() -> None:
                 modo = _modo_visao()
                 # Regra de Negócio, arredondamento e piso, Concorrência, Universo PP e os uploads de regras foram para a
                 # Administração (02/12/2026); na mesa ficam só os filtros e a pesquisa 1067 do dia
-                if modo == "pricing":
+                a_html = None
+                if modo == "pricing" and db.modo_local():      # programa para PC: o HTML do GMAT também sobe por aqui
+                    a_fil, a_html, a_up, a_pdv = st.tabs(["Filtros", "Base GMAT (HTML)", "Pesquisa 1067", "PDV 1082"])
+                elif modo == "pricing":
                     a_fil, a_up, a_pdv = st.tabs(["Filtros", "Pesquisa 1067", "PDV 1082"])
                 else:
                     a_fil, a_up = st.tabs(["Filtros", "Preço target"])
@@ -1065,6 +1079,9 @@ def render() -> None:
                     f = _filtros(df_all)
                 if modo == "pricing":
                     formato = "curva"            # o % só existe nas linhas com regra de Curva de venda; nas demais vale Mercado − 0,01
+                    if a_html is not None:
+                        with a_html:
+                            _escolher_gmat(rel, "gaveta")
                     with a_up:
                         _pesquisa_1067(rel, meta)
                         st.caption("Regra de Negócio, arredondamento, piso, concorrência, Universo PP e os demais uploads ficam na Administração.")
@@ -1160,6 +1177,7 @@ def render() -> None:
                                                       "status", "motivo_rejeicao", "decidido_por", "fora_parametros")} for x in lista_sug],
                     motivos_sugestao=sg.MOTIVOS, tokens=_tokens_css(), fonte=theme.FONTE_URL, visao=st.session_state.reg_visao,
                     altura=900, info=info, usuario=usuario, base=base_id, atualizado=_data_base(rel, meta), backups=backups, historico=historico, estado=estado,
+                    p1082_dia=_dia_1082(meta),
                     key="mesa_regular", default=None)
     _rele_ao_vivo(ao_vivo["base"], ao_vivo["transmitir"], ao_vivo["assistir"], usuario)
     if isinstance(retorno, dict) and retorno.get("ts") != st.session_state.get("_reg_ts") and retorno.get("acao") == "target_programado":

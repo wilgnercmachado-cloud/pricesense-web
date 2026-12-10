@@ -2554,7 +2554,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       m.classList.remove('on'); atualizar(false); if (SEL === i) resumo(i); toast('BLOCK registrado: o item fica travado para o Pricing'); };
   }
   /* comercial: exporta a análise da grade (colunas visíveis, linhas do filtro) */
-  function exportarAnalise(){ if (!window.XLSX) { toast('Biblioteca de Excel ainda carregando'); return; }
+  function exportarAnalise(nome){ if (!window.XLSX) { toast('Biblioteca de Excel ainda carregando'); return; }
     toast('Montando o Excel...');
     setTimeout(() => {                                  // deixa o aviso aparecer antes do trabalho pesado
       const vis = COLS.filter(c => c.id !== 'ok');
@@ -2570,7 +2570,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
         l.push(BKI[i] ? 'Sim' : '', BKI[i] ? BKI[i].motivo + (BKI[i].observacao ? ' - ' + BKI[i].observacao : '') : '');
         linhas[n] = l; }
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[...vis.map(c => c.t), 'BLOCK', 'Motivo do BLOCK'], ...linhas]), 'Analise');
-      XLSX.writeFile(wb, `PriceMetrics_Analise_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
+      XLSX.writeFile(wb, nome || `PriceMetrics_Analise_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
       toast(nf0.format(linhas.length) + ' linhas no Excel'); }, 30); }
   function confirmar(titulo, texto){ return new Promise(ok => { const m = $('modal');
     m.innerHTML = `<div class="mcard glass"><h4>${ic('alerta', 'var(--amber)')}${esc(titulo)}</h4><p>${esc(texto)}</p><div class="macts"><button class="tx" data-r="0">Cancelar</button><button class="tx pri" data-r="1">Seguir</button></div></div>`;
@@ -2708,7 +2708,10 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   function historico(i){
     const box = $('hist'), chips = $('hChips');
     if (i < 0) { $('histSub').textContent = ''; chips.innerHTML = ''; box.innerHTML = '<div class="hvazio">Selecione um item.</div>'; return; }
-    const p = D.pi[i], u = D.ui[i], T = D.hT.length, rows = HD.get(p * 64 + u) || [], fil = new Set(D.fk[D.fi[i]] || []);
+    const p = D.pi[i], u = D.ui[i], T0 = D.hT.length, rows = HD.get(p * 64 + u) || [], fil = new Set(D.fk[D.fi[i]] || []);
+    /* PDV da 1082 (sem HTML novo): o preço atual da filial entra como mais um dia do nosso PDV no histórico */
+    const L82 = D.p82 && D.p82[i] && A.p1082_dia ? A.p1082_dia : '', t82 = L82 ? (D.hT.indexOf(L82) >= 0 ? D.hT.indexOf(L82) : T0) : -1;
+    const T = T0 + (t82 === T0 ? 1 : 0), rot = t => t < T0 ? D.hT[t] : L82;
     $('histSub').textContent = `${curto(D.filiais[D.fi[i]])}, ${D.ufs[u] || ''}`;
     const cont = new Map(), daFil = new Set();
     for (const j of rows) { const e = empresa(D.dk[j]); cont.set(e, (cont.get(e) || 0) + 1); if (fil.has(D.dk[j])) daFil.add(e); }
@@ -2728,7 +2731,9 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     const mn = new Array(T).fill(Infinity), quem = new Array(T).fill(-1), dia = [...Array(T)].map(() => new Map()), nos = new Array(T).fill(0), nn = new Array(T).fill(0), og = [...Array(T)].map(() => new Map());
     for (const j of rows) { if (!ok(D.dk[j])) continue; const t = D.dt[j], v = (HMODO === 'a' ? Math.min(D.da[j] || D.dv[j], D.dv[j]) : D.dv[j]) / 100; if (!(v > 0)) continue;
       if (v < mn[t]) { mn[t] = v; quem[t] = D.dk[j]; } const e = empresa(D.dk[j]), cur = dia[t].get(e); if (!cur || v < cur.v) dia[t].set(e, { v, tp: D.dtp[j] }); }
-    for (const j of HO.get(p * 64 + u) || []) { const t = D.ot[j], v = (HMODO === 'a' ? D.oa[j] : D.ov[j]) / 100; if (v > 0 && t < T) { nos[t] += v; nn[t]++; const o = D.hOG[D.oo[j]] || ''; og[t].set(o, (og[t].get(o) || 0) + 1); } }
+    for (const j of HO.get(p * 64 + u) || []) { const t = D.ot[j], v = (HMODO === 'a' ? D.oa[j] : D.ov[j]) / 100; if (v > 0 && t < T0) { nos[t] += v; nn[t]++; const o = D.hOG[D.oo[j]] || ''; og[t].set(o, (og[t].get(o) || 0) + 1); } }
+    if (t82 >= 0) { const v = HMODO === 'a' ? (D.am[i] || D.vm[i]) : D.vm[i];
+      if (v > 0) { nos[t82] = v; nn[t82] = 1; og[t82] = new Map([[(String(D.tipos[D.ti[i]] || 'PDV') + ' (1082)'), 1]]); } }
     const dias = [...Array(T).keys()].filter(t => isFinite(mn[t]) || nn[t]);
     if (!dias.length) { box.innerHTML = '<div class="hvazio">Sem histórico de pesquisa para este item no estado.</div>'; HDADOS = null; return; }
     const our = dias.map(t => nn[t] ? nos[t] / nn[t] : null), mer = dias.map(t => isFinite(mn[t]) ? mn[t] : null), moda = HMODO === 'a' ? D.ma[i] : D.mo[i];
@@ -2748,7 +2753,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     const ptsN = our.map((v, n) => v > 0 ? [X(n), Y(v), v, n] : null).filter(Boolean);
     let g = `<svg viewBox="0 0 ${Wd} ${Ht}"><defs><linearGradient id="gM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--down)" stop-opacity=".20"/><stop offset="1" stop-color="var(--down)" stop-opacity="0"/></linearGradient></defs>`;
     dias.forEach((t, n) => { const mostra = dias.length <= 16 || n % 2 === 0 || n === dias.length - 1;
-      if (mostra) g += `<text x="${X(n)}" y="${Ht - 3}" text-anchor="middle" font-size="9" fill="var(--faint)" font-family="Geist Mono">${D.hT[t]}</text>`; });
+      if (mostra) g += `<text x="${X(n)}" y="${Ht - 3}" text-anchor="middle" font-size="9" fill="${t === t82 ? 'var(--primary)' : 'var(--faint)'}" font-family="Geist Mono">${rot(t)}${t === t82 && t === T0 ? ' 1082' : ''}</text>`; });
     if (moda > 0) g += `<line x1="${pl}" x2="${Wd - pr}" y1="${Y(moda)}" y2="${Y(moda)}" stroke="#B794FF" stroke-dasharray="5 4"/><text x="${Wd - pr + 4}" y="${Y(moda) + 3}" font-size="9" fill="#B794FF" font-family="Geist Mono">moda</text>`;
     if (D.vm[i] > 0 && D.vm[i] >= lo && D.vm[i] <= hi) g += `<line x1="${pl}" x2="${Wd - pr}" y1="${Y(D.vm[i])}" y2="${Y(D.vm[i])}" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="2 4"/><text x="${Wd - pr + 4}" y="${Y(D.vm[i]) + 3}" font-size="9" fill="var(--muted)" font-family="Geist Mono">atual</text>`;
     g += `<path d="${area}" fill="url(#gM)"/><path d="${linha}" fill="none" stroke="var(--down)" stroke-width="2.2"/>`;
@@ -2764,14 +2769,14 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     if (ult) g += `<rect x="${Wd - pr + 4}" y="${ult[1] - 8}" width="${pr - 6}" height="16" rx="5" fill="var(--down)"/><text x="${Wd - pr / 2 + 2}" y="${ult[1] + 3.5}" text-anchor="middle" font-size="9.5" fill="#fff" font-family="Geist Mono" font-weight="600">${nf2.format(ult[2])}</text>`;
     g += `<line id="hGuia" x1="0" x2="0" y1="${pt}" y2="${Ht - pb}" stroke="var(--faint)" stroke-dasharray="3 3" style="display:none"/></svg>`;
     box.innerHTML = `<div class="hbox">${g}<div class="htip" id="hTip"></div></div>`;
-    HDADOS = { dias, our, mer, quem, dia, og, X, Wd, pl, pr };
+    HDADOS = { dias, our, mer, quem, dia, og, X, Wd, pl, pr, rot, t82 };
   }
   on($('hist'), 'mousemove', e => { if (!HDADOS) return; const svg = $('hist').querySelector('svg'); if (!svg) return; const r = svg.getBoundingClientRect();
     const x = (e.clientX - r.left) * HDADOS.Wd / r.width; let n = 0, bd = Infinity; HDADOS.dias.forEach((_, k) => { const d = Math.abs(HDADOS.X(k) - x); if (d < bd) { bd = d; n = k; } });
     const t = HDADOS.dias[n], gl = $('hGuia'), tp = $('hTip'); gl.setAttribute('x1', HDADOS.X(n)); gl.setAttribute('x2', HDADOS.X(n)); gl.style.display = '';
     const l = [...HDADOS.dia[t]].sort((a, b) => a[1].v - b[1].v), ogm = [...HDADOS.og[t]].sort((a, b) => b[1] - a[1])[0];
     const nv_ = HDADOS.our[n], ogTxt = ogm ? String(ogm[0]).replace(/^\d+\s*-\s*/, '').toLowerCase() : '';
-    tp.innerHTML = `<div class="t">${D.hT[t]}</div>` + (HDADOS.mer[n] != null ? `<div class="r"><i style="background:var(--down)"></i>Mercado: menor preço <b>R$ ${nf2.format(HDADOS.mer[n])}</b></div>` : '')
+    tp.innerHTML = `<div class="t">${HDADOS.rot(t)}${t === HDADOS.t82 ? ' · PDV da 1082' : ''}</div>` + (HDADOS.mer[n] != null ? `<div class="r"><i style="background:var(--down)"></i>Mercado: menor preço <b>R$ ${nf2.format(HDADOS.mer[n])}</b></div>` : '')
       + (nv_ > 0 ? `<div class="r"><i style="background:var(--primary)"></i>Nosso PDV <b>R$ ${nf2.format(nv_)}</b>${ogTxt ? ` <em style="font-style:normal;opacity:.7">${esc(ogTxt)}</em>` : ''}`
           + (HDADOS.mer[n] > 0 ? ` <em style="font-style:normal;color:${nv_ > HDADOS.mer[n] + 0.005 ? 'var(--down)' : 'var(--up)'}">${(nv_ / HDADOS.mer[n] - 1) >= 0 ? '+' : ''}${nf1.format((nv_ / HDADOS.mer[n] - 1) * 100)}%</em>` : '') + '</div>' : '')
 
@@ -3229,12 +3234,15 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   if (COMERCIAL) { ['bSugAll', 'bOpt', 'bAll', 'bProx', 'bNone', 'bReset', 'bRnd', 'bPiso', 'bExp', 'bProp', 'bBkp', 'chAce', 'chOpt'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
     ORDEM = ORDEM.filter(x => x !== 'ok'); aplicaColunas();
     document.querySelectorAll('#dock .dsep').forEach((e, k) => { if (k > 0) e.style.display = 'none'; }); }       // sem separadores vazios no Comercial
-  else { const el = $('bXlsA'); if (el) el.style.display = 'none'; }
+  else if (!HIST) { const el = $('bXlsA'); if (el) el.style.display = 'none'; }   // no backup aberto o Pricing também extrai
   $('bTema').onclick = () => { try { const b = window.parent.document.querySelector('.st-key-ps_tema button'); if (b) b.click(); } catch (e) { toast('Use o botão de tema no topo do site'); } };
   $('bBkp').onclick = e => { montaBkp(); abrir('pBkp', e.currentTarget); };
   if (HIST) { const r = HIST.resumo || {}, ban = document.createElement('div'); ban.className = 'bkp-banner';
-    ban.innerHTML = `${ic('bkp', '#fff')}<span><b>Backup de ${diaBr(HIST.dia)}${r.hora ? ' às ' + esc(r.hora) : ''}</b>: a precificação como estava antes de importar. ${nf0.format(r.aceitos || 0)} aceitos. O que você mudar aqui não é salvo.</span><button id="kSair">Voltar para a precificação de hoje</button>`;
-    $('app').prepend(ban); ban.querySelector('#kSair').onclick = () => ST.valor({ acao: 'sair_backup', ts: Date.now() }); }
+    ban.innerHTML = `${ic('bkp', '#fff')}<span><b>Backup de ${diaBr(HIST.dia)}${r.hora ? ' às ' + esc(r.hora) : ''}</b>: a precificação como estava antes de importar. ${nf0.format(r.aceitos || 0)} aceitos. O que você mudar aqui não é salvo.</span><button id="kXls">Extrair para Excel</button><button id="kSair">Voltar para a precificação de hoje</button>`;
+    $('app').prepend(ban);
+    /* Excel do backup: as mesmas colunas da visão, nos itens filtrados */
+    ban.querySelector('#kXls').onclick = () => exportarAnalise(`PriceMetrics_Backup_${String(diaBr(HIST.dia)).replace(/\//g, '-')}.xlsx`);
+    ban.querySelector('#kSair').onclick = () => ST.valor({ acao: 'sair_backup', ts: Date.now() }); }
 
   /* ---------- ações ---------- */
   function atualizar(refiltrar = true){ kpis(); chipOptimus(); if (refiltrar) filtrar(); if (CASC) montarCascata(); render(); if (TRANSMITIR) agendarTransmissao(); }

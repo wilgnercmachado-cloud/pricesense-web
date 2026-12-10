@@ -310,4 +310,5 @@ def aplicar(df: pd.DataFrame, pacote: dict, bloqueio: re.Pattern) -> tuple[pd.Da
     out["Tipo de preço PDV"] = pd.Categorical(tp)
     motivo = out["Motivo"].astype(str).str.contains(bloqueio).to_numpy() if "Motivo" in out else False
     out["em_acao"] = motivo | pd.Series(tp).str.contains(bloqueio).to_numpy()
+    out["pdv_1082"] = ok.astype(np.int8)                         # linhas com o PDV da 1082 (vira ponto no histórico da mesa)
     return out, int(ok.sum())
