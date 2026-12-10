@@ -10,7 +10,7 @@ import hashlib
 import streamlit as st
 import streamlit.components.v1 as components
 
-from core import auth
+from core import auth, db
 from core import mercado as mc
 from ui import components as ui
 from ui import theme
@@ -43,7 +43,7 @@ def render() -> None:
         st.error(f"Não foi possível ler a base de pesquisa: {exc}", icon=":material/error:")
         return
     if fonte is None:
-        ui.vazio("Base de pesquisa não encontrada", "Publique o relatório Competitividade Pricing GMAT na biblioteca: a pesquisa usa o histórico dele.")
+        ui.vazio("Base de pesquisa não encontrada", "Escolha o HTML do Competitividade Pricing GMAT na PriceMetrics: a pesquisa usa o histórico dele." if db.modo_local() else "Publique o relatório Competitividade Pricing GMAT na biblioteca: a pesquisa usa o histórico dele.")
         return
     df, meta, rel = fonte
     h = meta.get("hist") or {}

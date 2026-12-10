@@ -1,0 +1,79 @@
+# Monta o instalador do PriceSense para Windows (programa com os dados no próprio notebook).
+# Rodar: Actions > "Instalador Windows" > Run workflow. O .exe sai em Releases (e nos artefatos da execução).
+name: Instalador Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/instalador.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  montar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python portátil com as dependências
+        shell: pwsh
+        run: |
+          $v = "3.12.8"
+          New-Item -ItemType Directory -Force montagem\python | Out-Null
+          Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile py.zip
+          Expand-Archive py.zip montagem\python
+          $pth = (Get-ChildItem montagem\python\python*._pth).FullName
+          (Get-Content $pth) -replace '^#\s*import site', 'import site' | Set-Content $pth
+          Add-Content $pth "Lib\site-packages"
+          Add-Content $pth "..\app"
+          Invoke-WebRequest https://bootstrap.pypa.io/get-pip.py -OutFile get-pip.py
+          montagem\python\python.exe get-pip.py --no-warn-script-location
+          montagem\python\python.exe -m pip install --no-warn-script-location -r requirements.txt pywebview
+          montagem\python\python.exe -c "import streamlit, pandas, webview, bcrypt, openpyxl; print('ok', streamlit.__version__)"
+
+      - name: Arquivos do programa
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force montagem\app | Out-Null
+          Copy-Item portal.py, gmat_reader.py montagem\app
+          Copy-Item desktop\desktop.py montagem\app
+          foreach ($d in "core", "views", "ui", "assets", ".streamlit") { Copy-Item -Recurse $d montagem\app\$d }
+          Get-ChildItem montagem -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          Remove-Item -Force -ErrorAction SilentlyContinue montagem\app\.streamlit\secrets.toml
+
+      - name: Teste rápido (abre o servidor do programa)
+        shell: pwsh
+        run: |
+          $env:PRICESENSE_LOCAL = "1"
+          $p = Start-Process -FilePath montagem\python\python.exe -WorkingDirectory montagem\app -PassThru -NoNewWindow `
+               -ArgumentList "-m", "streamlit", "run", "portal.py", "--server.port", "8765", "--server.headless", "true", "--browser.gatherUsageStats", "false"
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; try { if ((Invoke-WebRequest http://127.0.0.1:8765/_stcore/health -UseBasicParsing).StatusCode -eq 200) { $ok = $true; break } } catch {} }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw "o servidor do programa não abriu" }
+          Write-Host "servidor ok"
+
+      - name: Instalador
+        shell: pwsh
+        run: |
+          $env:PS_VERSAO = "1.0.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc desktop\PriceSense.iss
+          if ($LASTEXITCODE -ne 0) { throw "falha no Inno Setup" }
+          Get-ChildItem saida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PriceSense_Setup
+          path: saida/*.exe
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: PriceSense 1.0.${{ github.run_number }} (Windows)
+          body: Instalador do PriceSense para Windows. Baixe o PriceSense_Setup e execute; não precisa de administrador.
+          files: saida/*.exe

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from core import auth
+from core import auth, db
 from ui import components as ui
 
 
@@ -21,7 +21,7 @@ def _base():
     from views import regular as rg
     fonte = rg.base_atual()
     if fonte is None:
-        ui.vazio("Base de pesquisa não encontrada", "Publique o relatório Competitividade Pricing GMAT na biblioteca.")
+        ui.vazio("Base de pesquisa não encontrada", "Escolha o HTML do Competitividade Pricing GMAT na PriceMetrics: a pesquisa usa o histórico dele." if db.modo_local() else "Publique o relatório Competitividade Pricing GMAT na biblioteca.")
         return None
     df, meta, rel = fonte
     permitidos = auth.estados_permitidos()

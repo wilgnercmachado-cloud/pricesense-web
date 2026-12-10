@@ -103,8 +103,8 @@ for chave, permissao, titulo, render, icone, url in [
     # Revisão de margem: para o Comercial e o Pricing (mesma permissão da PriceMetrics)
     ("margem", "Pricing Regular", "Revisão de margem", margem.render, ":material/percent:", "revisao-de-margem"),
 ]:
-    if db.modo_local() and chave not in ("preco_bot", "promo", "regular"):
-        continue                         # aplicativo para PC: só PriceBot, Metrics Promo e PriceMetrics
+    if db.modo_local() and chave == "margem":
+        continue                         # programa para PC: todas as telas menos Revisão de margem, Biblioteca e Publicar
     if auth.pode(permissao):
         p[chave] = st.Page(render, title=titulo, icon=icone, url_path=url)
         ferramentas.append(p[chave])

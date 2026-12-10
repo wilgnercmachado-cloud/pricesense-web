@@ -107,7 +107,7 @@ def _aba_concorrentes() -> None:
         return
     fonte = mc.base_padrao()
     if fonte is None:
-        ui.vazio("Base de pesquisa não encontrada", "Publique o relatório Competitividade Pricing GMAT na biblioteca.")
+        ui.vazio("Base de pesquisa não encontrada", "Escolha o HTML do Competitividade Pricing GMAT na PriceMetrics: a pesquisa usa o histórico dele." if db.modo_local() else "Publique o relatório Competitividade Pricing GMAT na biblioteca.")
         return
     df, meta, rel = fonte
     versao = f"{rel.get('id')}:{rel.get('atualizado_em')}"
@@ -274,7 +274,11 @@ def render() -> None:
     elif topico == "cadastro":
         _aba_dimensao()
     elif topico == "sistema":
-        _painel_trafego(aberto=True)
+        if db.modo_local():
+            from views import configurar_pc
+            configurar_pc.painel_dados()
+        else:
+            _painel_trafego(aberto=True)
     elif topico in CONFIG:
         _abrir_config(topico, admin)
 
@@ -324,7 +328,7 @@ TOPICOS = {
     "universo_pp": ("Universo PP", "Primeiro Preço: Low Price por categoria, linha e unidade", "etiqueta", "#DB2777"),
     "uploads": ("Uploads de regras", "Profimetrics, proporções, trava mínima e preço target", "enviar", "#2F6BFF"),
     "cadastro": ("Cadastro de produtos", "Importar a dimensão de produtos: linha e unidade de medida", "caixa", "#D97706"),
-    "sistema": ("Sistema", "Tráfego do banco hoje e modo econômico", "engrenagem", "#64748B"),
+    "sistema": ("Sistema", "Dados deste computador e tabelas do site" if db.modo_local() else "Tráfego do banco hoje e modo econômico", "engrenagem", "#64748B"),
 }
 
 _CSS_TOPICOS = """<style>
@@ -387,8 +391,11 @@ def _topicos(pendentes, ativos, online, bloqueados, pedidos_cluster, uploads) ->
         _cartao_topico("pessoas", contagem=len(pendentes) or len(ativos), alerta=bool(pendentes),
                        nota=(f"{len(pendentes)} pedido{'s' if len(pendentes) != 1 else ''} de acesso esperando você" if pendentes
                              else f"{len(ativos)} ativos, {len(bloqueados)} bloqueado{'s' if len(bloqueados) != 1 else ''}"))
-        _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
-                       barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
+        if db.modo_local():
+            _cartao_topico("sistema", nota="Dados deste computador e tabelas trazidas do site")
+        else:
+            _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
+                           barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
     with c2:
         _cartao_topico("aprovacoes", contagem=aprov, alerta=bool(aprov),
                        nota=(f"{aprov} pedido{'s' if aprov != 1 else ''} para revisar" if aprov else None) or TOPICOS["aprovacoes"][1])
