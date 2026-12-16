@@ -286,12 +286,18 @@ def render() -> None:
 def _abrir_config(topico: str, admin: bool) -> None:
     from views import admin_config as cf
     if topico == "concorrencia":
-        a1, a2 = st.tabs(["Por filial", "Todas as associações"]) if admin else (st.container(), None)
+        if admin:
+            a1, a2, a3 = st.tabs(["Por filial", "Todas as associações", "Cronograma de pesquisa"])
+        else:
+            (a1, a3), a2 = st.tabs(["Por filial", "Cronograma de pesquisa"]), None
         with a1:
             cf.concorrencia(admin)
         if a2 is not None:
             with a2:
                 _aba_concorrentes()
+        with a3:
+            from views import cronograma
+            cronograma.render(admin)
     elif topico == "regra":
         cf.regra()
     elif topico == "arredondamento":
@@ -322,7 +328,7 @@ TOPICOS = {
     "pessoas": ("Pessoas", "Aprovar acessos, permissões e bloqueios", "pessoas", "#6C5CE7"),
     "aprovacoes": ("Aprovações", "Uploads, Regra de Negócio, Universo PP, target, PROP% e clusters", "lista", "#2F6BFF"),
     "pesquisa": ("Pesquisa", "Concorrentes associados a cada filial e última coleta", "loja", "#0E9F6E"),
-    "concorrencia": ("Concorrência", "Lojas que cada filial acompanha e indexação por curva", "radar", "#0E9F6E"),
+    "concorrencia": ("Concorrência", "Lojas que cada filial acompanha, indexação por curva e cronograma dos pesquisadores", "radar", "#0E9F6E"),
     "regra": ("Regra de Negócio", "Mercado − 0,01 ou curva de venda e delta seguro, por estado ou filial", "regra", "#7C3AED"),
     "arredondamento": ("Arredondamento e piso", "Regra de centavos e piso de margem do time", "moeda", "#0891B2"),
     "universo_pp": ("Universo PP", "Primeiro Preço: Low Price por categoria, linha e unidade", "etiqueta", "#DB2777"),

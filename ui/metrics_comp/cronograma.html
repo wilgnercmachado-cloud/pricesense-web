@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:transparent;--card:#fff;--ink:#0F172A;--mut:#64748B;--line:#E2E8F0;--pri:#2D4BFF;--pri-s:#EEF1FF;--sub:#F8FAFC}
+html.esc{--card:#121a2e;--ink:#E6EAF5;--mut:#94A3B8;--line:#24304d;--pri-s:#1b2550;--sub:#0f1628}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Geist',system-ui,sans-serif}
+button{font:inherit;color:inherit}
+.topo{display:flex;align-items:stretch;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.kpis{flex:1 1 520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px}
+.kpis div{padding:9px 16px;border-left:1px solid var(--line)}.kpis div:first-child{border:0}
+.kpis span{display:block;font-size:12px;color:var(--mut)}.kpis b{font-size:20px;letter-spacing:-.02em}
+.acoes{display:flex;gap:8px;align-items:center}
+.bt{height:40px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.bt:hover{border-color:var(--pri);color:var(--pri)}.bt.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.grade{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}
+th{position:sticky;top:0;z-index:1;background:var(--card);font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th.hoje{color:var(--pri)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.fil td{background:var(--sub);font-weight:600;font-size:13px}
+td.hoje{background:color-mix(in srgb,var(--pri) 6%,transparent)}
+.pes b{display:block;font-weight:600}.pes small{color:var(--mut);font-size:12px}
+.rota{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--pri-s);color:var(--pri);margin-top:3px;font-weight:600}
+.rev{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.rev span{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px}.rev em{font-style:normal;color:var(--mut);font-size:11px}
+.loja{display:block;border-radius:9px;padding:6px 9px;font-size:12px;line-height:1.3;position:relative}
+.loja b{display:block;font-size:12.5px}.loja i{font-style:normal;opacity:.78;font-size:11px}
+.loja.apaga{opacity:.33}
+.loja .aj{position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;opacity:.8}
+.folga{background:repeating-linear-gradient(45deg,var(--sub),var(--sub) 6px,transparent 6px,transparent 12px);color:var(--mut);border:1px dashed var(--line)}
+.vazio{padding:28px;color:var(--mut);text-align:center}
+.nota{font-size:12.5px;color:var(--mut);margin:10px 2px 0}
+.modal{position:fixed;inset:0;background:rgba(8,12,24,.6);display:none;align-items:flex-start;justify-content:center;z-index:9;overflow:auto;padding:16px}
+.modal.on{display:flex}
+.mc{background:var(--card);border-radius:16px;padding:16px;max-width:560px;width:100%;display:flex;flex-direction:column;gap:12px}
+.mc h4{margin:0;font-size:16px}.mc p{margin:0;color:var(--mut);font-size:13px}
+.mc img{width:100%;border-radius:12px;border:1px solid var(--line)}
+.mc .acoes{justify-content:flex-end;flex-wrap:wrap}
+#ok{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:9px 14px;border-radius:11px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+#ok.on{opacity:1}
+</style></head><body>
+<div class="topo"><div class="kpis" id="kpis"></div><div class="acoes"><button class="bt pri" id="bPrint">Print para WhatsApp</button></div></div>
+<div class="grade"><table><thead><tr id="cab"></tr></thead><tbody id="corpo"></tbody></table></div>
+<p class="nota" id="nota"></p>
+<div class="modal" id="modal"><div class="mc"><h4>Print para WhatsApp</h4><p id="mtxt"></p><img id="mimg" alt="Resumo do cronograma"><div class="acoes"><button class="bt" id="mFechar">Fechar</button><button class="bt" id="mBaixar">Baixar imagem</button><button class="bt pri" id="mCopiar">Copiar imagem</button></div></div></div>
+<div id="ok" role="status"></div>
+<script>
+{
+const D = __DADOS__;
+const $ = id => document.getElementById(id);
+/* claro ou escuro, pelo fundo do site */
+try { const f = getComputedStyle(window.parent.document.querySelector('.stApp') || window.parent.document.body).backgroundColor;
+  const v = (f.match(/[\d.]+/g) || [255, 255, 255]).map(Number); if ((0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]) / 255 < .5) document.documentElement.classList.add('esc'); } catch (e) {}
+const COR = {'ASSAI':['#FFF1E6','#C2410C'],'ATACADAO':['#FEECEC','#B91C1C'],'ATAKADAO ATAKAREJO':['#ECFDF3','#047857'],'ECONOMART ATACADISTA':['#EEF2FF','#4338CA'],
+  'SUPERMERCADOS BH':['#FEF9C3','#854D0E'],'SUPERMERCADO BRASIL':['#E0F2FE','#0369A1'],'SUPERMERCADO PEIXOTO':['#F3E8FF','#7E22CE'],'TOTAL ATACADO':['#F1F5F9','#334155']};
+const EXTRA = [['#FCE7F3','#9D174D'],['#E0E7FF','#3730A3'],['#DCFCE7','#166534'],['#FFEDD5','#9A3412'],['#CFFAFE','#155E75']];
+const cor = e => { const k = String(e || '').trim().toUpperCase(); if (COR[k]) return COR[k]; let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return EXTRA[h % EXTRA.length]; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sem = s => String(s || '').replace(/^\s*\d+\s*-\s*/, '').trim();
+const fil = s => sem(s).replace(/^MATEUS SUPERMERCADOS( S\.?A\.?| SA)?\s*/, '').trim();
+const local = (l, e) => { let t = sem(l).replace(/\s*-\s*(BA|SE|PA|CE|PI|MA)$/, ''); const p = String(e || '').split(' ')[0]; return t.replace(new RegExp('^' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(ATAKAREJO\\s*)?-\\s*', 'i'), '').replace(/^ATAKAREJO\s*-\s*/i, ''); };
+const seg = new Date(D.seg + 'T12:00:00'), dia = d => { const x = new Date(seg); x.setDate(x.getDate() + d); return x; };
+const dd = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const NOMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'], CURTOS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+const Q = String(D.q || '').trim().toUpperCase();
+$('cab').innerHTML = '<th style="width:260px">Pesquisador</th>' + NOMES.map((n, d) => `<th class="${d === D.hoje ? 'hoje' : ''}">${n} ${dd(dia(d))}</th>`).join('');
+const L = D.itens || [];
+const lojas = new Set(L.flatMap(x => x.cobertas.map(o => o.loja))), fils = new Set(L.map(x => x.filial));
+const visitas = L.reduce((a, x) => a + x.dias.filter(o => o.empresa).length, 0);
+$('kpis').innerHTML = [['Pesquisadores', L.length], ['Filiais', fils.size], ['Lojas concorrentes', lojas.size], ['Visitas na semana', visitas]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+function chip(o, x){ if (!o.empresa) return `<span class="loja folga"><b>Folga / ausência</b><i>ajuste desta semana</i></span>`;
+  const [bg, fg] = cor(o.empresa), apaga = Q && !(o.loja + ' ' + o.empresa).toUpperCase().includes(Q) && !(x.pesquisador + ' ' + x.filial).toUpperCase().includes(Q);
+  return `<span class="loja${apaga ? ' apaga' : ''}" style="background:${bg};color:${fg}" title="${esc(o.loja)}">${o.ajustado ? '<span class="aj" title="Ajuste desta semana">✎</span>' : ''}<b>${esc(o.empresa)}</b><i>${esc(local(o.loja, o.empresa))}</i></span>`; }
+let h = '', ult = '';
+for (const x of L) { if (x.filial !== ult) { h += `<tr class="fil"><td colspan="6">${esc(fil(x.filial))} · ${esc(x.uf)}</td></tr>`; ult = x.filial; }
+  const rev = x.rota !== 'fixo' && x.cobertas.length > 1 ? `<div class="rev">${x.cobertas.map(o => { const [bg, fg] = cor(o.empresa); return `<span style="background:${bg};color:${fg}">${esc(o.empresa)}</span>`; }).join('<em>⇄</em>')}</div>` : '';
+  h += `<tr><td class="pes"><b>${esc(sem(x.pesquisador))}</b><small>Matrícula ${esc(String(x.pesquisador).split(' - ')[0])}</small><br><span class="rota">${esc(x.rotulo)}</span>${rev}</td>` +
+       x.dias.map((o, d) => `<td class="${d === D.hoje ? 'hoje' : ''}">${chip(o, x)}</td>`).join('') + '</tr>'; }
+$('corpo').innerHTML = h || `<tr><td colspan="6" class="vazio">${(D.sem_estados || []).length ? 'Nenhum pesquisador com esses filtros.' : 'Nenhum cronograma enviado ainda.'}</td></tr>`;
+$('nota').textContent = `Horário: ${D.horario}. Na alternância, o pesquisador divide a semana entre os concorrentes, um por dia, e na semana seguinte começa pelo outro (semana A e semana B). ✎ marca os ajustes feitos só nesta semana.` + (Q ? ' Na busca, os dias da loja pesquisada ficam em destaque.' : '');
+
+/* ---------------- print para WhatsApp: imagem desenhada no canvas, no recorte da tela ---------------- */
+const ok = t => { $('ok').textContent = t; $('ok').classList.add('on'); setTimeout(() => $('ok').classList.remove('on'), 2400); };
+function raposa(c, x, y, s){ c.save(); c.translate(x, y); c.scale(s / 64, s / 64);
+  c.fillStyle = '#4F63FF'; c.beginPath(); c.moveTo(12, 10); c.lineTo(26, 22); c.lineTo(38, 22); c.lineTo(52, 10); c.lineTo(49, 34); c.bezierCurveTo(49, 45, 40, 54, 30, 54); c.bezierCurveTo(20, 54, 11, 45, 11, 34); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(22, 36); c.lineTo(32, 43); c.lineTo(42, 36); c.lineTo(32, 39); c.closePath(); c.fill();
+  c.beginPath(); c.arc(24, 31, 2.6, 0, 7); c.fill(); c.beginPath(); c.arc(40, 31, 2.6, 0, 7); c.fill(); c.restore(); }
+function corta(c, t, w){ if (c.measureText(t).width <= w) return t; while (t.length > 1 && c.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+function rr(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function desenhar(){ const S = 2, W = 760, P = 22, card = 96, gap = 10;
+  const grupos = []; let g = null; for (const x of L) { if (!g || g.f !== x.filial) grupos.push(g = { f: x.filial, uf: x.uf, xs: [] }); g.xs.push(x); }
+  const H = 104 + grupos.reduce((a, g) => a + 34 + g.xs.length * (card + gap), 0) + 54;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; const c = cv.getContext('2d'); c.scale(S, S);
+  const F = (p, w = 500) => `${w} ${p}px Geist, 'Segoe UI', Arial, sans-serif`;
+  c.fillStyle = '#F4F6FB'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#0F172A'; c.fillRect(0, 0, W, 86); raposa(c, P, 16, 52);
+  c.fillStyle = '#fff'; c.font = F(21, 700); c.fillText(corta(c, 'Cronograma de pesquisa · ' + D.titulo, W - 110), P + 66, 42);
+  c.font = F(13.5); c.fillStyle = '#AFC0E6'; c.fillText(`${dd(dia(0))} a ${dd(dia(4))} · Semana ${D.letra} · segunda a sexta`, P + 66, 66);
+  let y = 104;
+  for (const g of grupos) { c.fillStyle = '#0F172A'; c.font = F(14, 700); c.fillText(`${fil(g.f)} · ${g.uf}`, P, y + 16); y += 34;
+    for (const x of g.xs) { c.fillStyle = '#fff'; rr(c, P, y, W - 2 * P, card, 12); c.fill(); c.strokeStyle = '#E2E8F0'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#0F172A'; c.font = F(14, 700); const nm = corta(c, sem(x.pesquisador), 360); c.fillText(nm, P + 14, y + 24); const wn = c.measureText(nm).width;
+      const r = x.rota === 'fixo' ? 'fixo' : (x.cobertas.length > 1 ? 'alterna: ' + x.cobertas.map(o => o.empresa.split(' ')[0]).join(' ⇄ ') : 'fica na loja');
+      c.font = F(12, 600); c.fillStyle = '#2D4BFF'; c.fillText(corta(c, r, W - 2 * P - 28 - wn - 12), P + 14 + wn + 12, y + 24);
+      const cw = (W - 2 * P - 28 - 4 * 6) / 5;
+      x.dias.forEach((o, d) => { const cx = P + 14 + d * (cw + 6), cy = y + 36; const [bg, fg] = o.empresa ? cor(o.empresa) : ['#F1F5F9', '#64748B'];
+        c.fillStyle = bg; rr(c, cx, cy, cw, 48, 8); c.fill();
+        c.fillStyle = fg; c.globalAlpha = .75; c.font = F(10.5, 600); c.fillText(CURTOS[d] + ' ' + dd(dia(d)), cx + 8, cy + 15); c.globalAlpha = 1;
+        c.font = F(12, 700); c.fillText(corta(c, o.empresa ? o.empresa : 'Folga', cw - 14), cx + 8, cy + 31);
+        c.font = F(10.5, 500); c.globalAlpha = .8; c.fillText(corta(c, o.empresa ? local(o.loja, o.empresa) : 'ausência', cw - 14), cx + 8, cy + 43); c.globalAlpha = 1; });
+      y += card + gap; } }
+  c.fillStyle = '#64748B'; c.font = F(12); c.fillText('Horário: 07h–11h e 13h–17h24 · seg a sex (42 h/semana)', P, H - 22);
+  c.textAlign = 'right'; c.font = F(12, 600); c.fillStyle = '#2D4BFF'; c.fillText('PriceSense', W - P, H - 22); c.textAlign = 'left';
+  return cv; }
+let CV = null;
+$('bPrint').onclick = () => { if (!L.length) { ok('Nada para imprimir com esses filtros'); return; }
+  CV = desenhar(); $('mimg').src = CV.toDataURL('image/png');
+  $('mtxt').textContent = `${L.length} pesquisador${L.length === 1 ? '' : 'es'} · ${dd(dia(0))} a ${dd(dia(4))}. Use os filtros acima para mandar só uma filial, um estado ou um pesquisador.`;
+  $('modal').classList.add('on'); };
+$('mFechar').onclick = () => $('modal').classList.remove('on');
+$('modal').onclick = e => { if (e.target === $('modal')) $('modal').classList.remove('on'); };
+$('mCopiar').onclick = () => CV.toBlob(async b => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); ok('Imagem copiada: cole no WhatsApp com Ctrl+V'); }
+  catch (e) { ok('Não deu para copiar aqui: use Baixar imagem'); } }, 'image/png');
+$('mBaixar').onclick = () => { const a = document.createElement('a'); a.href = CV.toDataURL('image/png'); a.download = `Cronograma_${D.titulo.replace(/[^\w]+/g, '_')}_${dd(dia(0)).replace('/', '-')}.png`; document.body.appendChild(a); a.click(); a.remove(); };
+}
+</script></body></html>
