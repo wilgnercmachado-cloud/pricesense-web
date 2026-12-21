@@ -12,7 +12,8 @@ from ui import theme
 
 from ui.components import pasta_telas as _pasta_telas
 RAIZ = Path(__file__).resolve().parent.parent
-_BOT = components.declare_component("price_bot", path=_pasta_telas())
+from ui.components import componente as _componente  # noqa: E402
+_BOT = _componente("price_bot", path=_pasta_telas())
 
 
 def render() -> None:

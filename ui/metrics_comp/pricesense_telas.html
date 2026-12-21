@@ -1798,6 +1798,18 @@ body.foco .kpis,body.foco .linha2{display:grid}
 .ib.robo{background:linear-gradient(135deg,#7A3FD1,var(--primary));color:#fff;border-color:transparent}
 </style>
 <script src="xlsx.mini.min.js" async></script>
+<script>
+/* trava de consumo do Supabase: com ela ligada, quem não é administrador não baixa Excel */
+window.__PS_TRAVA = false; window.__PS_TRAVA_MSG = '';
+function psGravar(){ if (window.__PS_TRAVA) { psAvisoTrava(); return; } return XLSX.writeFile.apply(XLSX, arguments); }
+function psAvisoTrava(){ let t = document.getElementById('ps-trava-aviso');
+  if (!t) { t = document.createElement('div'); t.id = 'ps-trava-aviso';
+    t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;max-width:560px;padding:12px 16px;border-radius:12px;'
+      + 'background:#2a1416;color:#ffd9d9;border:1px solid #d64545;font:500 13px/1.45 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25)';
+    document.body.appendChild(t); }
+  t.textContent = '🔒 ' + (window.__PS_TRAVA_MSG || 'Download bloqueado: o consumo do Supabase hoje passou do limite. Fale com o administrador.');
+  t.style.display = 'block'; clearTimeout(psAvisoTrava.t); psAvisoTrava.t = setTimeout(() => { t.style.display = 'none'; }, 6000); }
+</script>
 </head><body><div id="root"></div>
 <script>
 const APP_PRICE = (() => {
@@ -2570,7 +2582,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
         l.push(BKI[i] ? 'Sim' : '', BKI[i] ? BKI[i].motivo + (BKI[i].observacao ? ' - ' + BKI[i].observacao : '') : '');
         linhas[n] = l; }
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[...vis.map(c => c.t), 'BLOCK', 'Motivo do BLOCK'], ...linhas]), 'Analise');
-      XLSX.writeFile(wb, nome || `PriceMetrics_Analise_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
+      psGravar(wb, nome || `PriceMetrics_Analise_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
       toast(nf0.format(linhas.length) + ' linhas no Excel'); }, 30); }
   function confirmar(titulo, texto){ return new Promise(ok => { const m = $('modal');
     m.innerHTML = `<div class="mcard glass"><h4>${ic('alerta', 'var(--amber)')}${esc(titulo)}</h4><p>${esc(texto)}</p><div class="macts"><button class="tx" data-r="0">Cancelar</button><button class="tx pri" data-r="1">Seguir</button></div></div>`;
@@ -2919,7 +2931,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
         D.cu[i], D.vm[i], D.am[i] || null, D.vmk[i] || null, NV[i], NA[i] || null, +((NV[i] - D.cu[i]) / NV[i]).toFixed(4), D.vmk[i] > 0 ? +(NV[i] / D.vmk[i]).toFixed(4) : null, +(NV[i] / D.vm[i] - 1).toFixed(4),
         rotRegra(i), MUD[i] ? (CT[i] ? CORTES.filter((_, k) => CT[i] & (1 << k)).map(x => x[0]).join(' / ') : 'Dentro da regra') : 'Reaplicar', ini, fimd]);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([CAB, ...l]), 'Importacao');
-      backup(true); XLSX.writeFile(wb, `PriceSense_Regular_PRICE_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(l.length) + ' linhas no Excel'); }
+      backup(true); psGravar(wb, `PriceSense_Regular_PRICE_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(l.length) + ' linhas no Excel'); }
     if (b.id === 'eCopy') { backup(true); try { await navigator.clipboard.writeText(l.map(r => r.join('\t')).join('\n')); b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1800); toast(nf0.format(l.length) + ' linhas copiadas'); } catch (err) { toast('Não foi possível copiar; use o Excel'); } } });
   /* Regra de Negócio e Universo PP: as configurações ficam no topo do site (gravam no banco e pedem aprovação) */
   const abrirConfig = (chave, nome) => { try { const b = window.parent.document.querySelector(`.st-key-${chave} button`);
@@ -3196,7 +3208,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       for (const x of filhosAceitos()) an.push([+x.fil, curto(D.filiais[D.fi[x.i]]), D.compradores[D.bi[x.i]], D.cats[D.gi[x.i]], +x.pai, curto(D.produtos[D.pi[x.i]]), NV[x.i], NA[x.i] || null, x.prop, x.filho, x.nome, x.pv, x.pa, ini, fimd]);
       const cab = $('pOp').value === '1' ? ['ID Filial', 'Tipo de Preço', 'Tipo de Oferta', 'Tipo Operação', 'ID Produto', 'Preço', 'Data Início', 'Data Fim'] : ['ID Filial', 'Tipo de Preço', 'Tipo de Oferta', 'ID Produto'];
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab, ...l]), 'Importacao');
-      XLSX.writeFile(wb, `PriceMetrics_Proporcionais_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(an.length - 1) + ' produtos proporcionais no Excel'); }
+      psGravar(wb, `PriceMetrics_Proporcionais_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(an.length - 1) + ' produtos proporcionais no Excel'); }
     if (b.id === 'pCopy') { try { await navigator.clipboard.writeText(l.map(r => r.join('\t')).join('\n')); toast(nf0.format(l.length) + ' linhas de importação copiadas'); } catch (err) { toast('Não foi possível copiar; use o Excel'); } } });
   $('bProp').onclick = e => { montaProp(); abrir('pProp', e.currentTarget); };
 
@@ -3365,7 +3377,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       const an = [['Código da Filial', 'Filial', 'Estado', 'Código do Produto', 'Produto', 'Preço target (varejo)', 'Base de redução (%)', 'Atacado']];
       for (const t of TP) an.push([t.f, curto(t.nf), String(t.uf).split(' - ')[0], t.p, curto(t.np), t.v, t.m != null ? t.m : null, tgAtac(t)]);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([CAB, ...linhasTarget()]), 'Importacao');
-      XLSX.writeFile(wb, `PriceSense_Target_PRICE_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(TP.length * 2) + ' linhas no Excel'); confirmarTarget(); }; }
+      psGravar(wb, `PriceSense_Target_PRICE_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(TP.length * 2) + ' linhas no Excel'); confirmarTarget(); }; }
   /* desfazer acompanhamento: target sem a flag, PDV em Acompanhamento Price (21) com outro preço. Lista para o analista
      do estado desfazer o 21 e deixar valer o target (o item não entra na importação da mesa) */
   const DESF = []; for (let i = 0; i < N; i++) if (RG[i] === 12) DESF.push(i);
@@ -3384,7 +3396,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       for (const i of DESF) an.push([+D.filial_cod[D.fi[i]], curto(D.filiais[D.fi[i]]), String(D.ufs[D.ui[i]] || '').split(' - ')[0], +D.produto_cod[D.pi[i]], curto(D.produtos[D.pi[i]]), D.compradores[D.bi[i]], D.cats[D.gi[i]],
         D.tipos[D.ti[i]] || '', D.vm[i], D.am[i] || null, D.dfim[i] > 0 ? new Date(DF0 + (D.dfim[i] - 1) * 864e5).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '', D.tgt[i], D.tga[i] || '', D.tgp && D.tgp[i] ? 'Sim' : 'Não']);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Desfazer acompanhamento');
-      XLSX.writeFile(wb, `PriceSense_Desfazer_Acompanhamento_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(DESF.length) + ' itens na lista'); }; }
+      psGravar(wb, `PriceSense_Desfazer_Acompanhamento_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(DESF.length) + ' itens na lista'); }; }
   { const ch = $('chDesf'); if (ch) { ch.querySelector('em').textContent = nf0.format(DESF.length); ch.style.display = DESF.length && !COMERCIAL && !HIST ? '' : 'none'; ch.onclick = () => { if (F.extra.has('desf')) { F.extra.delete('desf'); ch.classList.remove('on'); filtrar(); render(); } else abrirDesfazer(); }; } }
   { const ch = $('chTgt'); if (ch) { ch.querySelector('em').textContent = nf0.format(TP.length); ch.style.display = TP.length && !COMERCIAL && !HIST ? '' : 'none'; ch.onclick = abrirTarget; } }
   if (TP.length && !COMERCIAL && !HIST && !ASSISTIR) { let dep = null; try { dep = sessionStorage.getItem('ps_tgt_depois'); } catch (e) {}
@@ -3588,7 +3600,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
   $('bCopy').onclick = async () => { if (!LINHAS.length) return; const cols = Object.keys(LINHAS[0]);
     try { await navigator.clipboard.writeText(LINHAS.map(r => cols.map(c => r[c] ?? '').join('\t')).join('\n')); toast(nf0.format(LINHAS.length) + ' linhas copiadas'); } catch (err) { toast('Não foi possível copiar; use o Excel'); } };
   $('bXls').onclick = () => { if (!LINHAS.length || !window.XLSX) return; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LINHAS), 'Importacao');
-    XLSX.writeFile(wb, `pricesense_importacao_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast('Excel com ' + nf0.format(LINHAS.length) + ' linhas'); };
+    psGravar(wb, `pricesense_importacao_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast('Excel com ' + nf0.format(LINHAS.length) + ' linhas'); };
   function tudo(){ lojas(); campanha(); resultado(); salvar(); }
   $('txt').value = E.texto; $('escopo').textContent = 'cole os preços, aplique a régua e gere a importação';
   tudo();
@@ -3772,7 +3784,7 @@ const ic = (n, cor) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="$
 
   /* ---------- extrações ---------- */
   const xls = (nome, linhas) => { if (!window.XLSX) { toast('Biblioteca de Excel indisponível'); return; } const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), nome.slice(0, 30));
-    XLSX.writeFile(wb, `MarketMetrics_${nome.replace(/\s+/g, '_')}_${D.uf.split(' - ')[0]}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(linhas.length - 1) + ' linhas no Excel'); };
+    psGravar(wb, `MarketMetrics_${nome.replace(/\s+/g, '_')}_${D.uf.split(' - ')[0]}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(linhas.length - 1) + ' linhas no Excel'); };
   const cod = s => String(s).split(' - ')[0].trim();
   $('xModa').onclick = () => { const l = [['Estado', 'Código', 'Produto', 'Moda varejo', 'Moda atacado', 'Coletas', 'Concorrentes']];
     for (const p of VIS) { const at = []; for (let j = 0; j < D.dp.length; j++) if (D.dp[j] === p && D.da[j] > 0) at.push(D.da[j] / 100); l.push([D.uf, cod(D.prod[p]), curto(D.prod[p]), MODA[p] || null, at.length ? moda(at) : null, COL[p], KS[p].size]); } xls('Preço moda', l); };
@@ -4027,7 +4039,7 @@ function montar(A){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab, ...linhas]), fmt === 'con' ? 'CONSOLIDADO' : 'IMPORTACAO');
     if (E.sem_colunas) avisos.unshift(['Banco sem SECAOPRICE/ESTRATEGIA', '', 'rode o bloco 25 no Supabase e importe a dim_produto com as colunas novas']);
     if (avisos.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Aviso', 'Item', 'Detalhe'], ...avisos]), 'Avisos');
-    XLSX.writeFile(wb, `Revisao_Margem_${fmt === 'con' ? 'CONSOLIDADO' : 'IMPORTACAO'}_${nivel === 'linha' ? 'linha' : 'produto'}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
+    psGravar(wb, `Revisao_Margem_${fmt === 'con' ? 'CONSOLIDADO' : 'IMPORTACAO'}_${nivel === 'linha' ? 'linha' : 'produto'}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`, { compression: true });
     toast(`Extração com ${nf0.format(linhas.length)} linhas${avisos.length ? ` (${avisos.length} aviso(s) na aba Avisos)` : ''}`);
   }
   on($('ext'), 'click', () => { const m = $('mod');
@@ -4497,7 +4509,7 @@ const ic = (n, cor) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="$
         ALN.filter(([bb]) => AL[i] & bb).map(x => x[1]).join(', '), EDT[i] ? 'Sim' : 'Não', EXC[i] ? 'Não' : 'Sim']); }
       const cab = cabImp(opt('fmt'), opt('op'));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(an), 'Analise'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cab, ...l.map(r => r.map(xlsCel))]), abaImp(opt('fmt'), opt('op')));
-      XLSX.writeFile(wb, `PromoMetrics_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast('Excel com a análise e a importação'); } });
+      psGravar(wb, `PromoMetrics_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast('Excel com a análise e a importação'); } });
   $('bExp').onclick = e => { montaExp(); const p = $('pExp'); p.classList.toggle('on'); const r = e.currentTarget.getBoundingClientRect(); p.style.top = Math.max(8, Math.min(innerHeight - p.offsetHeight - 8, r.top - 10)) + 'px'; };
   on(document, 'click', e => { if (!e.target.closest('#pExp') && !e.target.closest('#bExp') && !e.target.closest('.modal')) $('pExp').classList.remove('on'); });
   $('bFoco').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
@@ -4561,7 +4573,7 @@ return montar;
 (() => {
   const enviar = (type, extra) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, extra || {}), '*');
   let chave = null, app = null;
-  const desenhar = d => { const a = d.args || {};
+  const desenhar = d => { const a = d.args || {}; window.__PS_TRAVA = !!a.trava; window.__PS_TRAVA_MSG = a.trava_msg || '';
     if (a.chave === chave && a.app === app) { document.getElementById('estilo-tema').textContent = `@import url('${a.fonte}');:root{${a.tokens}}`; return; }
     chave = a.chave; app = a.app || 'price';
     document.getElementById('css-price').media = app === 'price' ? 'all' : 'not all';

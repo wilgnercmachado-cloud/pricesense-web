@@ -12,13 +12,51 @@ from core import db
 
 TIPOS = {"profimetrics": "Regras de margem (Profimetrics)", "proporcoes": "Base PROP% (proporcionais)", "trava": "Trava mínima (acordo)", "parametros": "Regra de Negócio (formato, curvas e delta)", "universo_pp": "Universo PP (Primeiro Preço)",
          "margens": "Nova margem objetiva, mínima e máxima", "target": "Preço target (fornecedor)",
-         "concorrencia": "Concorrência da filial (lojas ligadas e indexadas)"}
+         "concorrencia": "Concorrência da filial (lojas ligadas e indexadas)",
+         "p1067": "1067 (pesquisa) para somar à base", "p1082": "1082 (PDV) para atualizar o preço",
+         "relatorio": "Relatório para publicar na biblioteca"}
+
+
+# ------------------------------------------------------------------ pacotes (vários arquivos + dados num envio só)
+def empacotar(arquivos: list[tuple[str, bytes]], dados: dict | None = None) -> bytes:
+    import json
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("_dados.json", json.dumps(dados or {}, ensure_ascii=False, default=str))
+        for i, (nome, conteudo_) in enumerate(arquivos):
+            z.writestr(f"{i:03d}__{nome}", conteudo_)
+    return buf.getvalue()
+
+
+def desempacotar(bruto: bytes) -> tuple[list, dict]:
+    """Devolve (arquivos como BytesIO com .name, dados)."""
+    import json
+    import zipfile
+    arqs, dados = [], {}
+    with zipfile.ZipFile(io.BytesIO(bruto)) as z:
+        for n in sorted(z.namelist()):
+            if n == "_dados.json":
+                dados = json.loads(z.read(n))
+            else:
+                b = io.BytesIO(z.read(n))
+                b.name = n.split("__", 1)[-1]
+                arqs.append(b)
+    return arqs, dados
+
+
+LIMITE_FILA_MB = 45           # arquivo único no Storage do plano grátis: até 50 MB
 
 
 def enviar(tipo: str, usuario: str, nome_arquivo: str, conteudo: bytes, resumo: dict) -> str:
     ident = str(uuid.uuid4())
     caminho = f"pendentes/{ident}.gz"
-    db.sb().storage.from_("relatorios").upload(caminho, gzip.compress(conteudo, 6), {"content-type": "application/gzip", "upsert": "true"})
+    gz = gzip.compress(conteudo, 6)
+    if len(gz) > LIMITE_FILA_MB * 1024 * 1024:
+        raise ValueError(f"o arquivo compactado tem {len(gz) / 1024 / 1024:.0f} MB, acima de {LIMITE_FILA_MB} MB que a fila aceita. "
+                         "Peça ao administrador para enviar direto")
+    resumo = {**(resumo or {}), "MB a baixar na aprovação": round(len(gz) / 1024 / 1024, 1)}
+    db.sb().storage.from_("relatorios").upload(caminho, gz, {"content-type": "application/gzip", "upsert": "true"})
     db.sb().table("aprovacoes_upload").insert({"id": ident, "tipo": tipo, "usuario": usuario, "nome_arquivo": nome_arquivo,
                                                "caminho": caminho, "resumo": resumo, "status": "pendente"}).execute()
     pendentes.clear()
@@ -106,6 +144,38 @@ def aprovar(pedido: dict, admin: str, progresso=None, itens_editados: list[dict]
         msg = f"{p.get('nome', p['filial'])}: {len(p.get('desligados', []))} loja(s) desligada(s) e {len(p.get('indexados', []))} indexada(s)"
         try:
             nt.enviar([pedido["usuario"]], "concorrencia_aprovada", "Concorrência aprovada", f"{admin} aprovou a sua mudança de concorrência: {msg}.")
+        except Exception:
+            pass
+    elif pedido["tipo"] in ("p1067", "p1082"):
+        from core import notificacoes as nt
+        arqs, dados = desempacotar(bruto.getvalue())
+        if pedido["tipo"] == "p1067":
+            from core import pesquisa_1067 as p67
+            m = p67.salvar(p67.ler(arqs), dados["base"], pedido["usuario"])
+            msg = f"1067 somada: {m['linhas']} coletas de {', '.join(d[:5] for d in m['dias'])}"
+        else:
+            from core import pdv_1082 as p82
+            m = p82.salvar(p82.ler(arqs, None), dados["base"], pedido["usuario"])
+            msg = f"PDV atualizado: {m['linhas']} itens de {m['filiais']} filiais"
+        try:
+            nt.enviar([pedido["usuario"]], "envio_aprovado", "Envio aprovado", f"{admin} aprovou o seu envio: {msg}.")
+        except Exception:
+            pass
+    elif pedido["tipo"] == "relatorio":
+        from core import notificacoes as nt, reports
+        arqs, dados = desempacotar(bruto.getvalue())
+        conteudo_html = arqs[0].getvalue()
+        if dados.get("rel_id"):
+            rel = next((r for r in reports.listar() if str(r.get("id")) == str(dados["rel_id"])), None)
+            if rel is None:
+                raise ValueError("o relatório que seria atualizado não existe mais")
+            reports.atualizar(rel, dados["meta"], conteudo_html)
+            msg = f"relatório \"{dados['meta'].get('titulo')}\" atualizado"
+        else:
+            reports.publicar(dados["meta"], conteudo_html, pedido["usuario"], dados.get("nome") or pedido["usuario"])
+            msg = f"relatório \"{dados['meta'].get('titulo')}\" publicado"
+        try:
+            nt.enviar([pedido["usuario"]], "envio_aprovado", "Relatório aprovado", f"{admin} aprovou: {msg}.")
         except Exception:
             pass
     elif pedido["tipo"] == "trava":

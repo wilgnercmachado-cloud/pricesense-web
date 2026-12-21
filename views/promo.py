@@ -19,7 +19,8 @@ from ui import theme
 
 from ui.components import pasta_telas as _pasta_telas
 RAIZ = Path(__file__).resolve().parent.parent
-_PROMO = components.declare_component("promo_metrics", path=_pasta_telas())
+from ui.components import componente as _componente  # noqa: E402
+_PROMO = _componente("promo_metrics", path=_pasta_telas())
 
 
 def _aplicar(res: dict, nomes: list[str]) -> None:

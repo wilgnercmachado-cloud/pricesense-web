@@ -901,3 +901,20 @@ def pasta_telas() -> str:
         if (origem / extra).exists() and not (destino / extra).exists():
             shutil.copyfile(origem / extra, destino / extra)
     return str(destino)
+
+
+def componente(nome: str, path: str):
+    """declare_component que também manda a trava de consumo (core.limite_consumo): com ela ligada, quem não é
+    administrador não baixa Excel pelas telas."""
+    import streamlit.components.v1 as _cv1
+    f = _cv1.declare_component(nome, path=path)
+
+    def chamar(*a, **k):
+        try:
+            from core import limite_consumo as lc
+            k["trava"] = lc.bloqueado()
+            k["trava_msg"] = lc.aviso() if k["trava"] else ""
+        except Exception:
+            k["trava"], k["trava_msg"] = False, ""
+        return f(*a, **k)
+    return chamar

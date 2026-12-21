@@ -23,7 +23,8 @@ from ui import theme
 from ui.components import pasta_telas as _pasta_telas
 RAIZ = Path(__file__).resolve().parent.parent
 # Componente bidirecional: a mesa roda no navegador e devolve ao Python só a visão que o usuário salvar.
-_MESA = components.declare_component("mesa_precificacao", path=_pasta_telas())
+from ui.components import componente as _componente  # noqa: E402
+_MESA = _componente("mesa_precificacao", path=_pasta_telas())
 TELA = "pricing_regular"
 FILTROS = ["Estado", "Diretor regional", "Filial", "Departamento", "Comprador", "Categoria"]
 PADRAO = {"cesta": True, "pesquisa": "Com pesquisa", **{f: [] for f in FILTROS}}   # padrão: com pesquisa e só cesta, todos os estados
@@ -304,7 +305,12 @@ def _pesquisa_1067(rel: dict, meta: dict) -> None:
         st.caption("Colunas obrigatórias: " + ", ".join(p67.OBRIGATORIAS.values()) + ". Aceita CSV, XLSX ou ZIP.")
         arqs = st.file_uploader("1067", type=["csv", "txt", "xlsx", "xls", "zip"], accept_multiple_files=True, key="reg_1067", label_visibility="collapsed")
         c1, c2 = st.columns(2)
-        if c1.button("Somar à base", type="primary", width="stretch", icon=":material/add_chart:", disabled=not arqs, key="reg_1067_ok"):
+        from core import limite_consumo as lc
+        if lc.bloqueado():
+            st.info(lc.aviso(), icon=":material/lock:")
+            if c1.button("Enviar para aprovação", type="primary", width="stretch", icon=":material/pending:", disabled=not arqs, key="reg_1067_ap"):
+                _fila_envio("p1067", arqs, base_id, lambda a: p67.ler(a), lambda l: {"coletas": len(l["tab"]) if hasattr(l.get("tab"), "__len__") else 0})
+        elif c1.button("Somar à base", type="primary", width="stretch", icon=":material/add_chart:", disabled=not arqs, key="reg_1067_ok"):
             try:
                 with st.spinner("Lendo a 1067 e somando à base"):
                     lido = p67.ler(arqs)
@@ -337,7 +343,12 @@ def _pdv_1082(rel: dict, meta: dict, df: pd.DataFrame | None) -> None:
         st.caption("Colunas obrigatórias: " + ", ".join(p82.OBRIGATORIAS.values()) + ". Aceita CSV, XLSX ou ZIP (também ZIP dentro de ZIP).")
         arqs = st.file_uploader("1082", type=["csv", "txt", "xlsx", "xls", "zip"], accept_multiple_files=True, key="reg_1082", label_visibility="collapsed")
         c1, c2 = st.columns(2)
-        if c1.button("Atualizar o PDV", type="primary", width="stretch", icon=":material/price_change:", disabled=not arqs, key="reg_1082_ok"):
+        from core import limite_consumo as lc
+        if lc.bloqueado():
+            st.info(lc.aviso(), icon=":material/lock:")
+            if c1.button("Enviar para aprovação", type="primary", width="stretch", icon=":material/pending:", disabled=not arqs, key="reg_1082_ap"):
+                _fila_envio("p1082", arqs, base_id, lambda a: p82.ler(a, p82.pares_da_base(df) if df is not None else None), lambda l: {})
+        elif c1.button("Atualizar o PDV", type="primary", width="stretch", icon=":material/price_change:", disabled=not arqs, key="reg_1082_ok"):
             try:
                 with st.spinner("Lendo a 1082 e atualizando o PDV"):
                     lido = p82.ler(arqs, p82.pares_da_base(df) if df is not None else None)
@@ -351,6 +362,22 @@ def _pdv_1082(rel: dict, meta: dict, df: pd.DataFrame | None) -> None:
         meu = any(e.get("usuario") == eu for e in (atual or {}).get("envios", []))
         if meu and c2.button("Remover a minha 1082", width="stretch", icon=":material/delete:", key="reg_1082_rm"):
             p82.remover(eu); st.rerun()
+
+
+def _fila_envio(tipo: str, arqs, base_id: str, ler, resumir) -> None:
+    """Trava de consumo ligada: confere os arquivos e manda para a aprovação do administrador, em vez de gravar direto."""
+    from core import aprovacoes as ap
+    try:
+        with st.spinner("Conferindo os arquivos"):
+            lido = ler(arqs)
+            for a in arqs:
+                a.seek(0)
+            pacote = ap.empacotar([(getattr(a, "name", "arquivo"), a.getvalue()) for a in arqs], {"base": base_id})
+            resumo = {"arquivos": len(arqs), **(resumir(lido) or {})}
+            ap.enviar(tipo, st.session_state.get("usuario_login", ""), ", ".join(getattr(a, "name", "") for a in arqs)[:180], pacote, resumo)
+        st.toast("Enviado para aprovação do administrador. Só entra na base depois de aprovado.", icon=":material/pending:")
+    except Exception as exc:
+        st.error(f"Não foi possível enviar para aprovação: {exc}", icon=":material/error:")
 
 
 def _pedir_aprovacao(tipo: str, arquivo, validar) -> None:

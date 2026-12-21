@@ -15,7 +15,8 @@ from core import mercado as mc
 from ui import components as ui
 from ui import theme
 
-_MERCADO = components.declare_component("market_metrics_v2", path=ui.pasta_mercado())
+from ui.components import componente as _componente  # noqa: E402
+_MERCADO = _componente("market_metrics_v2", path=ui.pasta_mercado())
 
 
 def _tokens() -> str:

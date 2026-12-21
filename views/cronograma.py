@@ -58,7 +58,8 @@ def render(admin: bool) -> None:
     # ------------------------------------------------------------ Excel, ajustes e upload
     e1, e2, e3 = st.columns(3)
     with e1:
-        st.download_button("Extrair Excel", data=cr.excel(lista, seg) if lista else b"", file_name=f"Cronograma_Pesquisa_{seg:%d-%m-%Y}.xlsx",
+        from core import limite_consumo as lc
+        lc.download_button("Extrair Excel", data=cr.excel(lista, seg) if lista else b"", file_name=f"Cronograma_Pesquisa_{seg:%d-%m-%Y}.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/download:",
                            disabled=not lista, width="stretch", help="A semana na tela (com os filtros) e a base de rotas")
     if admin and lista:

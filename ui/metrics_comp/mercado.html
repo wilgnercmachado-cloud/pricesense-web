@@ -188,6 +188,18 @@ svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </head><body><div id="raiz"><div class="vazio">Carregando a pesquisa…</div></div><div id="menu"></div><div id="dlg"></div><div id="dica"></div><div class="toast" id="toast"></div>
 <script src="xlsx.mini.min.js" async></script>
 <script>
+/* trava de consumo do Supabase: com ela ligada, quem não é administrador não baixa Excel */
+window.__PS_TRAVA = false; window.__PS_TRAVA_MSG = '';
+function psGravar(){ if (window.__PS_TRAVA) { psAvisoTrava(); return; } return XLSX.writeFile.apply(XLSX, arguments); }
+function psAvisoTrava(){ let t = document.getElementById('ps-trava-aviso');
+  if (!t) { t = document.createElement('div'); t.id = 'ps-trava-aviso';
+    t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;max-width:560px;padding:12px 16px;border-radius:12px;'
+      + 'background:#2a1416;color:#ffd9d9;border:1px solid #d64545;font:500 13px/1.45 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25)';
+    document.body.appendChild(t); }
+  t.textContent = '🔒 ' + (window.__PS_TRAVA_MSG || 'Download bloqueado: o consumo do Supabase hoje passou do limite. Fale com o administrador.');
+  t.style.display = 'block'; clearTimeout(psAvisoTrava.t); psAvisoTrava.t = setTimeout(() => { t.style.display = 'none'; }, 6000); }
+</script>
+<script>
 (() => {
 const ST = { send(type, x){ window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, x || {}), '*'); }, altura(h){ this.send('streamlit:setFrameHeight', { height: h }); } };
 const P_ = {
@@ -829,7 +841,7 @@ function diagnostico(r){
 /* ---------- extrações (no navegador) ---------- */
 function xls(linhas, aba, arq){ if (!window.XLSX) { toast('Preparando o Excel, tente de novo em instantes'); return; }
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas), aba);
-  XLSX.writeFile(wb, `${arq}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(linhas.length) + ' linhas no Excel'); }
+  psGravar(wb, `${arq}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`); toast(nf0.format(linhas.length) + ' linhas no Excel'); }
 const val = v => v > 0 ? v : null;
 function extrair(tipo){
   /* as colunas ligadas na grade, na mesma ordem; cada extração acrescenta só o que é dela e ainda não está na grade */
@@ -855,7 +867,7 @@ function tudo(primeira){ filtrar(); cabecalho(); indicadores(); lider(); listaMo
 
 let CHAVE = null;
 async function desenhar(msg){
-  const a = msg.args || {};
+  const a = msg.args || {}; window.__PS_TRAVA = !!a.trava; window.__PS_TRAVA_MSG = a.trava_msg || '';
   $('tema').textContent = `@import url('${a.fonte}');:root{${a.tokens}}`;
   const dk = a.diag ? a.diag.length + ':' + a.diag.slice(-40) : '';
   if (dk !== DGK) { DGK = dk; DG = null; DGI = new Map();

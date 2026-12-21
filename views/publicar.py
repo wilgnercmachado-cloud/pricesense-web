@@ -113,6 +113,9 @@ def _formulario(rel: dict | None) -> None:
     if visibilidade == "Selecionados" and not (permitidos or setores or estados):
         erros.append("ao menos uma pessoa, setor ou estado com acesso")
 
+    from core import limite_consumo as _lc
+    if _lc.bloqueado():
+        st.info(_lc.aviso() + " Ao publicar com arquivo, o relatório vai para a aprovação do administrador.", icon=":material/lock:")
     c1, c2, _ = st.columns([1, 1, 2])
     rotulo = "Salvar alterações" if editando else "Publicar relatório"
     clicou = c1.button(rotulo, type="primary", width="stretch", icon=":material/publish:", key=f"pub_ok_{sufixo}")
@@ -131,6 +134,20 @@ def _formulario(rel: dict | None) -> None:
             "combinar_publico": combinar,
             "destaque": destaque if admin else bool(rel.get("destaque")) if editando else False,
         }
+        from core import limite_consumo as lc
+        if conteudo and lc.bloqueado():            # trava de consumo: vai para a aprovação do administrador
+            from core import aprovacoes as ap
+            try:
+                with st.spinner("Enviando para a aprovação do administrador"):
+                    pacote = ap.empacotar([("relatorio.html", conteudo)],
+                                          {"meta": meta, "nome": st.session_state.get("usuario_logado") or login, "rel_id": rel["id"] if editando else None})
+                    ap.enviar("relatorio", login, meta["titulo"], pacote, {"MB do HTML": round(len(conteudo) / 1024 / 1024, 1)})
+            except Exception as exc:
+                st.error(f"Não foi possível enviar para aprovação: {exc}.", icon=":material/error:")
+                return
+            st.success("O consumo do Supabase hoje passou do limite de segurança, então o relatório foi para a aprovação do administrador. "
+                       "Você recebe uma notificação quando ele aprovar.", icon=":material/pending:")
+            return
         try:
             barra = st.progress(0, text="Compactando o arquivo")
 

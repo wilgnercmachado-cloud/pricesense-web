@@ -127,7 +127,16 @@ def _painel_trafego(aberto: bool = False) -> None:
     limite_dia = COTA_MB / dias_ciclo           # para caber nos 5 GB, gastando igual todo dia
     hoje = _dt.datetime.now(trafego.FUSO).date()
     e = us.egress()
+    from core import limite_consumo as lc
     st.markdown("##### Consumo do Supabase neste ciclo")
+    g, lim = lc.gasto_hoje_mb(), lc.limite_mb()
+    if g > lim:
+        st.error(f"**Trava de consumo ligada.** Hoje já foram {g:.0f} MB, acima do limite de segurança de {lim:.0f} MB "
+                 "(10% acima da média ideal). Até a meia-noite, quem não é administrador não baixa Excel e os envios dele vão para a sua aprovação.",
+                 icon=":material/lock:")
+    else:
+        st.caption(f"Trava de consumo: hoje {g:.0f} MB de {lim:.0f} MB. Passando disso, até a meia-noite só administradores baixam Excel "
+                   "e os envios dos demais vão para aprovação.")
     st.caption(f"O plano grátis permite **5 GB** de saída por ciclo. O ciclo atual vai de **{ini:%d/%m} a {fim:%d/%m}**. "
                f"Para não estourar, o site precisa gastar em média até **{limite_dia:.0f} MB por dia**. "
                "Se passar de 5 GB, o Supabase pode deixar o site fora do ar até virar o ciclo.")
@@ -538,6 +547,11 @@ def _cabeca_topico(chave: str) -> None:
 
 def _sec_uploads(uploads) -> None:
     from core import aprovacoes as ap
+    from core import limite_consumo as lc
+    if uploads and lc.ativa():
+        st.warning(f"A trava de consumo está ligada: o Supabase já gastou {lc.gasto_hoje_mb():.0f} MB hoje (limite {lc.limite_mb():.0f} MB). "
+                   "Cada aprovação baixa o arquivo do pedido (o tamanho aparece em \"MB a baixar na aprovação\") e, depois, o site baixa "
+                   "a base atualizada. Aprove só o que não pode esperar até amanhã.", icon=":material/data_usage:")
     if not uploads:
         ui.vazio("Nenhum upload aguardando", "Regras do Profimetrics e bases PROP% enviadas por usuários aparecem aqui antes de ir para o Supabase.")
     for u in uploads:

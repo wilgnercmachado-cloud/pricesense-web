@@ -12,7 +12,8 @@ from ui import components as ui
 from ui import theme
 from ui.components import pasta_telas as _pasta_telas
 
-_TELA = components.declare_component("revisao_margem", path=_pasta_telas())
+from ui.components import componente as _componente  # noqa: E402
+_TELA = _componente("revisao_margem", path=_pasta_telas())
 
 
 def _tokens() -> str:
