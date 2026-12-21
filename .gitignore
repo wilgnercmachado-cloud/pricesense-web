@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 .venv/
+
+# relatórios guardados pelo servidor para entregar aos navegadores
+static/relatorios/*
+!static/relatorios/.gitkeep

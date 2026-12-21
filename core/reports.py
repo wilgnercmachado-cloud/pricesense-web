@@ -168,24 +168,58 @@ def links_servidor(rel: dict) -> list[str]:
     _os.makedirs(PASTA_STATIC, exist_ok=True)
     links = []
     for caminho in _caminhos(rel["arquivo_path"], int(rel.get("partes") or 1)):
-        prefixo = _hl.sha1(caminho.encode()).hexdigest()[:16]
-        nome = f"{prefixo}_{_hl.sha256(f'{_SAL}|{caminho}|{v}'.encode()).hexdigest()[:32]}.bin"
-        alvo = _os.path.join(PASTA_STATIC, nome)
-        if not _os.path.exists(alvo):
-            conteudo = db.baixar_storage(BUCKET, caminho, versao=v or None)
-            for velho in _os.listdir(PASTA_STATIC):                 # versão anterior da mesma parte sai
-                if velho.startswith(prefixo + "_") and velho != nome:
-                    try:
-                        _os.remove(_os.path.join(PASTA_STATIC, velho))
-                    except OSError:
-                        pass
-            tmp = alvo + ".tmp"
-            with open(tmp, "wb") as f:
-                f.write(conteudo)
-            _os.replace(tmp, alvo)
-            _limpar_static()
-        links.append(f"/app/static/relatorios/{nome}")
+        nome = _nome_static(caminho, v)
+        if not _os.path.exists(_os.path.join(PASTA_STATIC, nome)):
+            with _trava_static(caminho):                            # duas pessoas abrindo juntas: baixa uma vez só
+                if not _os.path.exists(_os.path.join(PASTA_STATIC, nome)):
+                    _gravar_static(caminho, v, db.baixar_storage(BUCKET, caminho, versao=v or None))
+        links.append(f"app/static/relatorios/{nome}")
     return links
+
+
+_TRAVAS_STATIC: dict = {}
+_TRAVA_GERAL = __import__("threading").Lock()
+
+
+def _trava_static(caminho: str):
+    with _TRAVA_GERAL:
+        return _TRAVAS_STATIC.setdefault(caminho, __import__("threading").Lock())
+
+
+def _nome_static(caminho: str, v: str) -> str:
+    prefixo = _hl.sha1(caminho.encode()).hexdigest()[:16]
+    return f"{prefixo}_{_hl.sha256(f'{_SAL}|{caminho}|{v}'.encode()).hexdigest()[:32]}.bin"
+
+
+def _gravar_static(caminho: str, v: str, conteudo: bytes) -> None:
+    _os.makedirs(PASTA_STATIC, exist_ok=True)
+    nome = _nome_static(caminho, v)
+    prefixo = nome.split("_")[0]
+    for velho in _os.listdir(PASTA_STATIC):                         # versão anterior da mesma parte sai
+        if velho.startswith(prefixo + "_") and velho != nome:
+            try:
+                _os.remove(_os.path.join(PASTA_STATIC, velho))
+            except OSError:
+                pass
+    alvo = _os.path.join(PASTA_STATIC, nome)
+    tmp = alvo + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(conteudo)
+    _os.replace(tmp, alvo)
+    _limpar_static()
+
+
+def _semear_static(base: str, gz: bytes, versao: str) -> None:
+    """Publicado por este servidor: já guarda as partes para entregar aos navegadores, sem baixar do Supabase."""
+    try:
+        if not st.get_option("server.enableStaticServing"):
+            return
+        v = versao_chave(versao)
+        pedacos = _dividir(gz)
+        for caminho, pedaco in zip(_caminhos(base, len(pedacos)), pedacos):
+            _gravar_static(caminho, v, pedaco)
+    except Exception as exc:
+        print("[PriceSense] não guardou o relatório na pasta static:", repr(exc), flush=True)
 
 
 # ---------------------------------------------------------------- permissões
@@ -265,6 +299,7 @@ def publicar(meta: dict, conteudo: bytes, autor_login: str, autor_nome: str, pro
     agora = _agora()
     try:
         partes = _enviar_partes(caminho, gz, progresso, versao=agora)
+        _semear_static(caminho, gz, agora)
     except Exception as exc:
         _remover(_caminhos(caminho, len(_dividir(gz))))
         raise ErroRelatorio(f"Não foi possível enviar o arquivo para o Storage: {exc}") from exc
@@ -291,6 +326,7 @@ def atualizar(rel: dict, meta: dict, conteudo: bytes | None = None, progresso=No
         caminho = antigo if antigo.endswith(".gz") else posixpath.join(posixpath.dirname(antigo), f"{rel['id']}.html.gz")
         try:
             partes = _enviar_partes(caminho, gz, progresso, versao=campos["atualizado_em"])
+            _semear_static(caminho, gz, campos["atualizado_em"])
         except Exception as exc:
             raise ErroRelatorio(f"Não foi possível enviar o novo arquivo: {exc}") from exc
         novos = set(_caminhos(caminho, partes))

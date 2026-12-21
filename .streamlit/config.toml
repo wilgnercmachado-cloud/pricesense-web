@@ -4,6 +4,8 @@ showErrorDetails = "none"
 
 [server]
 maxUploadSize = 300
+# relatórios da biblioteca entregues pelo próprio site (pasta static/relatorios), e não baixados do Supabase por cada pessoa
+enableStaticServing = true
 
 [theme]
 base = "light"
