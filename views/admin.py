@@ -76,23 +76,52 @@ def _linha_usuario(u: dict) -> None:
 
 
 def _painel_trafego(aberto: bool = False) -> None:
-    """Consumo do dia da cota de tráfego do Supabase (plano gratuito: 5 GB por mês, cerca de 160 MB por dia)."""
-    from core import db, trafego
+    """Consumo do Supabase: o REAL do ciclo (API do Supabase), o medido pelo site no ciclo e o de hoje."""
+    import pandas as pd
+    from core import db, trafego, uso_supabase as us
     if db.modo_local():
         return
+    e = us.egress()
+    # ---------------------------------------------------------------- real, do próprio Supabase
+    st.markdown("##### Consumo real do Supabase neste ciclo")
+    if not e.get("configurado"):
+        st.warning("Para ver o consumo real, coloque nos segredos do site (Streamlit › Settings › Secrets) as linhas "
+                   "`SUPABASE_PAT = \"sbp_...\"` e `SUPABASE_ORG = \"slug-da-organizacao\"`. O token sai em "
+                   "supabase.com/dashboard/account/tokens, com a permissão de leitura de uso (analytics_usage_read ou billing_read); "
+                   "o slug é o que aparece em supabase.com/dashboard/org/<slug>.", icon=":material/key:")
+    elif "erro" in e:
+        st.error(f"Não consegui ler o consumo no Supabase ({e['erro']}). Confira o token e o slug nos segredos do site.")
+    else:
+        nivel = us.alerta()
+        cor = {"critico": "🔴", "atencao": "🟠"}.get(nivel, "🟢")
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Saída usada", f"{e['gb']:.2f} GB".replace(".", ","), f"{e['pct'] * 100:.0f}% de 5 GB", delta_color="off")
+        k2.metric("No ritmo atual, fecha o ciclo com", f"{e['projecao']:.1f} GB".replace(".", ","),
+                  "passa da cota" if e["projecao"] > us.COTA_GB else "dentro da cota", delta_color="inverse" if e["projecao"] > us.COTA_GB else "off")
+        k3.metric("Dias do ciclo", f"{e['dias_passados']} de {e['dias_ciclo']}", f"vira em {e['fim']:%d/%m}", delta_color="off")
+        k4.metric("Pode gastar por dia até virar", f"{e['por_dia_restante'] * 1000:.0f} MB", delta_color="off")
+        st.progress(min(e["pct"], 1.0), text=f"{cor} {e['ini']:%d/%m} a {e['fim']:%d/%m}"
+                    + (" · modo econômico ligado" if nivel else ""))
+        if e["dias"]:
+            st.caption("Saída por dia (GB), medida pelo Supabase")
+            st.bar_chart(pd.DataFrame({"GB": list(e["dias"].values())}, index=list(e["dias"].keys())), height=180)
+        if e["partes"]:
+            st.dataframe({"Serviço": list(e["partes"]), "GB": [round(v, 3) for v in e["partes"].values()]}, hide_index=True, width="stretch")
+        st.caption("Números do próprio Supabase (atraso de até 1 hora). Com 70% da cota, ou se o ritmo passar da cota, o site entra em modo econômico.")
+    # ---------------------------------------------------------------- medido pelo site
+    c = trafego.resumo_ciclo()
     r = trafego.resumo()
-    pct = min(r["mb"] / r["limite"], 1.0) if r["limite"] else 0
-    with st.expander(f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB"
-                     + (" · modo econômico ligado" if trafego.economia() else ""),
-                     icon=":material/speed:", expanded=aberto or trafego.economia()):
-        st.progress(pct)
-        st.caption(f"Medido pelo servidor desde {r['desde']}. Passando de {r['limite']} MB no dia, o site entra em modo "
-                   "econômico até a meia-noite: o ao vivo pausa. "
-                   "Os relatórios são entregues pelo próprio site: o Supabase manda cada versão no máximo uma vez. Confira o total do mês no Supabase, "
-                   "em Organização > Uso (Saída e Saída em cache, 5 GB cada).")
+    with st.expander(f"Medido pelo site neste ciclo: {c['gb'] * 1000:.0f} MB · hoje {r['mb']:.1f} MB", icon=":material/speed:",
+                     expanded=aberto and not e.get("gb")):
+        st.caption("Estimativa do servidor do site, somando o tamanho de cada resposta do banco e de cada arquivo baixado. "
+                   "Não zera no Reboot (fica guardada no banco a cada 15 minutos). Mostra de onde vem o consumo.")
+        if c["itens"]:
+            st.dataframe({"Origem": [k for k, _ in c["itens"]], "MB no ciclo": [round(v, 1) for _, v in c["itens"]]}, hide_index=True, width="stretch")
+        if c["dias"]:
+            st.bar_chart(pd.DataFrame({"MB": list(c["dias"].values())}, index=list(c["dias"].keys())), height=160)
         if r["itens"]:
-            st.dataframe({"Origem": [k for k, _ in r["itens"]], "MB hoje": [round(v, 2) for _, v in r["itens"]]},
-                         hide_index=True, width="stretch")
+            st.caption(f"Hoje, desde {r['desde']}")
+            st.dataframe({"Origem": [k for k, _ in r["itens"]], "MB hoje": [round(v, 2) for _, v in r["itens"]]}, hide_index=True, width="stretch")
 
 
 def _aba_concorrentes() -> None:
@@ -334,7 +363,7 @@ TOPICOS = {
     "universo_pp": ("Universo PP", "Primeiro Preço: Low Price por categoria, linha e unidade", "etiqueta", "#DB2777"),
     "uploads": ("Uploads de regras", "Profimetrics, proporções, trava mínima e preço target", "enviar", "#2F6BFF"),
     "cadastro": ("Cadastro de produtos", "Importar a dimensão de produtos: linha e unidade de medida", "caixa", "#D97706"),
-    "sistema": ("Sistema", "Dados deste computador e tabelas do site" if db.modo_local() else "Tráfego do banco hoje e modo econômico", "engrenagem", "#64748B"),
+    "sistema": ("Sistema", "Dados deste computador e tabelas do site" if db.modo_local() else "Consumo real do Supabase no ciclo e modo econômico", "engrenagem", "#64748B"),
 }
 
 _CSS_TOPICOS = """<style>
@@ -400,8 +429,14 @@ def _topicos(pendentes, ativos, online, bloqueados, pedidos_cluster, uploads) ->
         if db.modo_local():
             _cartao_topico("sistema", nota="Dados deste computador e tabelas trazidas do site")
         else:
-            _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
-                           barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
+            from core import uso_supabase as _us
+            _e = _us.egress()
+            if _e.get("gb") is not None and "erro" not in _e:
+                _cartao_topico("sistema", nota=f"Supabase no ciclo: {_e['gb']:.2f} GB de 5 GB · fecha com {_e['projecao']:.1f} GB".replace('.', ',')
+                               + (", modo econômico ligado" if trafego.economia() else ""), barra=min(_e["pct"], 1.0), alerta=_e["projecao"] > _us.COTA_GB)
+            else:
+                _cartao_topico("sistema", nota=f"Tráfego do banco hoje: {r['mb']:.1f} MB de {r['limite']} MB".replace('.', ',') + (", modo econômico ligado" if trafego.economia() else ""),
+                               barra=(r["mb"] / r["limite"]) if r["limite"] else 0)
     with c2:
         _cartao_topico("aprovacoes", contagem=aprov, alerta=bool(aprov),
                        nota=(f"{aprov} pedido{'s' if aprov != 1 else ''} para revisar" if aprov else None) or TOPICOS["aprovacoes"][1])

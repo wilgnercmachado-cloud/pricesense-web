@@ -65,6 +65,59 @@ def _salvar() -> None:
         pass
 
 
+# ---------------------------------------------------------------- acumulado do ciclo (não zera no Reboot)
+# Gravado no próprio banco (config_time, chave 'trafego_ciclo') a cada 15 minutos: cerca de 2 KB por gravação.
+_mes: dict = {}
+_mes_lido = False
+_mes_gravado = 0.0
+
+
+def _cru():
+    """Cliente sem o medidor (para o próprio medidor ler e gravar o acumulado)."""
+    import streamlit as st
+    from core import db
+    return db._criar_cliente(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+
+
+def _ciclo_ini() -> str:
+    from core import uso_supabase
+    return uso_supabase.ciclo()[0].isoformat()
+
+
+def _carregar_mes() -> dict:
+    global _mes, _mes_lido
+    ini = _ciclo_ini()
+    if not _mes_lido:
+        _mes_lido = True
+        try:
+            r = _cru().table("config_time").select("valor").eq("chave", "trafego_ciclo").execute().data or []
+            if r and (r[0].get("valor") or {}).get("ini") == ini:
+                _mes = r[0]["valor"]
+        except Exception:
+            pass
+    if _mes.get("ini") != ini:
+        _mes = {"ini": ini, "total": 0, "itens": {}, "dias": {}}
+    return _mes
+
+
+def _persistir_mes(forcar: bool = False) -> None:
+    global _mes_gravado
+    if not forcar and time.time() - _mes_gravado < 900:
+        return
+    _mes_gravado = time.time()
+    dados = json.loads(json.dumps(_mes))
+    dados["itens"] = dict(sorted(dados.get("itens", {}).items(), key=lambda x: -x[1])[:40])
+
+    def gravar():
+        try:
+            _cru().table("config_time").upsert({"chave": "trafego_ciclo", "valor": dados, "atualizado_por": "medidor",
+                                                "atualizado_em": dt.datetime.now(dt.timezone.utc).isoformat()},
+                                               on_conflict="chave").execute()
+        except Exception:
+            pass
+    threading.Thread(target=gravar, daemon=True).start()
+
+
 def somar(rotulo: str, n_bytes: int) -> None:
     if n_bytes <= 0:
         return
@@ -73,6 +126,26 @@ def somar(rotulo: str, n_bytes: int) -> None:
         e["total"] = int(e.get("total", 0)) + int(n_bytes)
         e["itens"][rotulo] = int(e["itens"].get(rotulo, 0)) + int(n_bytes)
         _salvar()
+        try:
+            m = _carregar_mes()
+            m["total"] = int(m.get("total", 0)) + int(n_bytes)
+            m["itens"][rotulo] = int(m["itens"].get(rotulo, 0)) + int(n_bytes)
+            m["dias"][_hoje()] = int(m["dias"].get(_hoje(), 0)) + int(n_bytes)
+            _persistir_mes()
+        except Exception:
+            pass
+
+
+def resumo_ciclo(top: int = 12) -> dict:
+    """Acumulado do ciclo medido pelo servidor do site (não zera no Reboot)."""
+    with _TRAVA:
+        try:
+            m = _carregar_mes()
+        except Exception:
+            m = {"ini": "", "total": 0, "itens": {}, "dias": {}}
+        itens = sorted(m.get("itens", {}).items(), key=lambda x: -x[1])[:top]
+        return {"ini": m.get("ini", ""), "gb": m.get("total", 0) / 1e9, "itens": [(k, v / 1e6) for k, v in itens],
+                "dias": {k: v / 1e6 for k, v in sorted(m.get("dias", {}).items())}}
 
 
 def medir_resposta(rotulo: str, resposta) -> None:
@@ -93,8 +166,15 @@ def hoje_mb() -> float:
 
 
 def economia() -> bool:
-    """True quando o site passou do limite do dia: modo econômico até a meia-noite."""
-    return hoje_mb() >= LIMITE_DIA_MB
+    """True quando o site passou do limite do dia, ou quando o consumo REAL do ciclo no Supabase passou de 70% da cota
+    (ou vai passar da cota no ritmo atual): modo econômico."""
+    if hoje_mb() >= LIMITE_DIA_MB:
+        return True
+    try:
+        from core import uso_supabase
+        return uso_supabase.alerta() != ""
+    except Exception:
+        return False
 
 
 def resumo(top: int = 8) -> dict:
