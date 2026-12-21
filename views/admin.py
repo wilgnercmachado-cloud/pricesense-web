@@ -161,12 +161,22 @@ def _painel_trafego(aberto: bool = False) -> None:
             _grafico_dias({k: v * 1000 for k, v in e["dias"].items()}, ini, min(hoje, fim), limite_dia)
         if e["partes"]:
             tot = sum(e["partes"].values()) or 1
-            st.markdown("**Onde foi gasto** (segundo o Supabase)")
+            st.markdown("**Onde foi gasto**")
             st.dataframe({"Serviço": [_SERVICOS.get(k, k) for k in e["partes"]],
                           "MB": [round(v * 1000, 1) for v in e["partes"].values()],
                           "% do usado": [f"{v / tot * 100:.0f}%" for v in e["partes"].values()]}, hide_index=True, width="stretch")
-        st.caption("Números do próprio Supabase, com atraso de até 1 hora. A previsão divide o usado pelos dias que passaram "
-                   "e multiplica pelos dias do ciclo, então nos primeiros dias ela oscila bastante.")
+        if e.get("fonte") == "logs":
+            sem, n = e.get("sem_tamanho", (0, 0))
+            st.caption(f"Somado dos logs do Supabase: o tamanho de cada resposta entregue (site, programa e qualquer outro acesso), "
+                       f"contando desde {e['desde']:%d/%m às %Hh}. O plano grátis guarda só 1 dia de log, então o que veio antes "
+                       "disso não entra, e os números da tela Usage do Supabase podem ser um pouco diferentes. Atualiza a cada hora. "
+                       "A previsão usa o ritmo desde o início da contagem."
+                       + (f" Nas últimas 24 h, {sem} de {n} respostas vieram sem tamanho informado (contam como zero)." if n and sem else ""))
+            if e.get("diag"):
+                st.warning(f"Os logs não trouxeram o tamanho das respostas. Campos encontrados: {e['diag']}. Me mande esse aviso.")
+        else:
+            st.caption("Números do próprio Supabase, com atraso de até 1 hora. A previsão divide o usado pelos dias que passaram "
+                       "e multiplica pelos dias do ciclo, então nos primeiros dias ela oscila bastante.")
     # ---------------------------------------------------------------- de onde vem: medido pelo site
     c = trafego.resumo_ciclo()
     r = trafego.resumo()
