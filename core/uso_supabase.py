@@ -62,6 +62,11 @@ class ErroToken(Exception):
 def token_invalido() -> str:
     """Mensagem quando o segredo SUPABASE_PAT não tem cara de token pessoal (que começa com sbp_)."""
     t = str(_segredo("SUPABASE_PAT") or "").strip()
+    org = str(_segredo("SUPABASE_ORG") or "").strip()
+    if "..." in t or len(t) < 20:
+        return "O SUPABASE_PAT ainda está com o exemplo (sbp_...). Troque pelo token inteiro criado em supabase.com/dashboard/account/tokens."
+    if org in ("slug-da-organizacao", "o-slug-da-sua-organizacao") or "<" in org:
+        return "O SUPABASE_ORG ainda está com o exemplo. Troque pelo slug que aparece em supabase.com/dashboard/org/<slug>."
     if t and not t.startswith("sbp_"):
         if t.startswith("eyJ"):
             return ("O SUPABASE_PAT colocado é uma chave do projeto (começa com eyJ…), não um token pessoal. "
