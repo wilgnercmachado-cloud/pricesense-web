@@ -93,10 +93,20 @@ def _carregar_mes() -> dict:
             r = _cru().table("config_time").select("valor").eq("chave", "trafego_ciclo").execute().data or []
             if r and (r[0].get("valor") or {}).get("ini") == ini:
                 _mes = r[0]["valor"]
+                h = _carregar()             # o de hoje guardado no servidor pode estar à frente do que foi gravado no banco
+                falta = int(h.get("total", 0)) - int(_mes.get("dias", {}).get(h["dia"], 0))
+                if falta > 0:
+                    _mes["total"] = int(_mes.get("total", 0)) + falta
+                    _mes.setdefault("dias", {})[h["dia"]] = int(h.get("total", 0))
+                    for k, v in h.get("itens", {}).items():
+                        _mes.setdefault("itens", {})[k] = max(int(_mes["itens"].get(k, 0)), int(v))
         except Exception:
             pass
     if _mes.get("ini") != ini:
-        _mes = {"ini": ini, "total": 0, "itens": {}, "dias": {}}
+        # ciclo sem nada guardado no banco: começa pelo que o site já mediu hoje (senão hoje aparece maior que o ciclo)
+        h = _carregar()
+        _mes = {"ini": ini, "total": int(h.get("total", 0)), "itens": {k: int(v) for k, v in h.get("itens", {}).items()},
+                "dias": {h["dia"]: int(h.get("total", 0))} if h.get("total") else {}}
     return _mes
 
 

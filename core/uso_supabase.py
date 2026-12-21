@@ -55,14 +55,36 @@ def _gb(q) -> float:
     return q / 1e9 if q > 1e5 else q
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+class ErroToken(Exception):
+    pass
+
+
+def token_invalido() -> str:
+    """Mensagem quando o segredo SUPABASE_PAT não tem cara de token pessoal (que começa com sbp_)."""
+    t = str(_segredo("SUPABASE_PAT") or "").strip()
+    if t and not t.startswith("sbp_"):
+        if t.startswith("eyJ"):
+            return ("O SUPABASE_PAT colocado é uma chave do projeto (começa com eyJ…), não um token pessoal. "
+                    "Crie o token em supabase.com/dashboard/account/tokens; ele começa com sbp_.")
+        return "O SUPABASE_PAT precisa ser um token pessoal do Supabase, que começa com sbp_."
+    return ""
+
+
 def _meter(meter: str, ini: str, fim: str) -> dict:
+    import hashlib
+    chave = hashlib.sha1(f"{_segredo('SUPABASE_PAT')}|{_segredo('SUPABASE_ORG')}".encode()).hexdigest()
+    return _meter_cache(meter, ini, fim, chave)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _meter_cache(meter: str, ini: str, fim: str, chave_segredo: str) -> dict:
+    """Erros não ficam guardados (levanta exceção): corrigido o segredo, a próxima abertura já tenta de novo."""
     import httpx
     r = httpx.get(f"{API}/v2/organizations/{_segredo('SUPABASE_ORG')}/usage/meters/{meter}",
                   params={"start_at": ini, "end_at": fim},
                   headers={"Authorization": f"Bearer {_segredo('SUPABASE_PAT')}"}, timeout=20)
     if r.status_code != 200:
-        return {"erro": f"{r.status_code}: {r.text[:200]}"}
+        raise ErroToken(f"{r.status_code}: {r.text[:200]}")
     return r.json()
 
 
@@ -70,6 +92,9 @@ def egress() -> dict:
     """Saída do ciclo: total em GB, % da cota, divisão por serviço, saída por dia e projeção até o fim do ciclo."""
     if not configurado():
         return {"configurado": False}
+    msg = token_invalido()
+    if msg:
+        return {"configurado": True, "erro": msg}
     ini, fim = ciclo()
     agora = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
     fim_consulta = min(agora, dt.datetime.combine(fim, dt.time(), dt.timezone.utc))

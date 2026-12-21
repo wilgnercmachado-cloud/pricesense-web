@@ -75,53 +75,114 @@ def _linha_usuario(u: dict) -> None:
                 st.rerun()
 
 
-def _painel_trafego(aberto: bool = False) -> None:
-    """Consumo do Supabase: o REAL do ciclo (API do Supabase), o medido pelo site no ciclo e o de hoje."""
+_SERVICOS = {"storage": "Arquivos baixados (Storage)", "database": "Consultas ao banco", "db": "Consultas ao banco",
+             "auth": "Login", "realtime": "Ao vivo (Realtime)", "functions": "Funções", "cached": "Arquivos em cache (CDN)"}
+
+
+def _nome_origem(k: str) -> str:
+    if k.startswith("arquivo: "):
+        return f"Arquivo baixado: {k[9:] or 'raiz'}"
+    if k.startswith("função "):
+        return f"Função do banco: {k[7:]}"
+    return f"Tabela: {k}"
+
+
+def _br(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",")
+
+
+def _grafico_dias(dias_mb: dict, ini, ate, limite_mb: float) -> None:
+    """Barras por dia (dd/mm) com a linha do limite diário que cabe no grátis: verde abaixo, vermelho acima."""
+    import datetime as _dt
+    import altair as alt
     import pandas as pd
+    linhas, d = [], ini
+    while d <= ate:
+        mb = float(dias_mb.get(d.isoformat(), 0))
+        linhas.append({"Dia": d.strftime("%d/%m"), "MB": round(mb, 1),
+                       "Situação": "Acima do limite do dia" if mb > limite_mb else "Dentro do limite do dia"})
+        d += _dt.timedelta(days=1)
+    df = pd.DataFrame(linhas)
+    cores = alt.Scale(domain=["Dentro do limite do dia", "Acima do limite do dia"], range=["#2E9E6A", "#D64545"])
+    barras = alt.Chart(df).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, size=22).encode(
+        x=alt.X("Dia:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("MB:Q", title="MB no dia"),
+        color=alt.Color("Situação:N", scale=cores, legend=alt.Legend(orient="top", title=None)),
+        tooltip=["Dia", alt.Tooltip("MB:Q", format=",.1f"), "Situação"])
+    linha = alt.Chart(pd.DataFrame({"y": [limite_mb]})).mark_rule(strokeDash=[6, 4], color="#8A8F98").encode(y="y:Q")
+    rotulo = alt.Chart(pd.DataFrame({"y": [limite_mb], "t": [f"limite do dia: {limite_mb:.0f} MB"]})).mark_text(
+        align="left", dx=4, dy=-7, color="#8A8F98", fontSize=11).encode(y="y:Q", x=alt.value(0), text="t:N")
+    st.altair_chart((barras + linha + rotulo).properties(height=220), width="stretch")
+
+
+def _painel_trafego(aberto: bool = False) -> None:
+    """Consumo do Supabase: o REAL do ciclo (API do Supabase) e, abaixo, de onde vem o gasto (medido pelo site)."""
+    import datetime as _dt
     from core import db, trafego, uso_supabase as us
     if db.modo_local():
         return
+    COTA_MB = us.COTA_GB * 1000
+    ini, fim = us.ciclo()
+    dias_ciclo = (fim - ini).days
+    limite_dia = COTA_MB / dias_ciclo           # para caber nos 5 GB, gastando igual todo dia
+    hoje = _dt.datetime.now(trafego.FUSO).date()
     e = us.egress()
-    # ---------------------------------------------------------------- real, do próprio Supabase
-    st.markdown("##### Consumo real do Supabase neste ciclo")
+    st.markdown("##### Consumo do Supabase neste ciclo")
+    st.caption(f"O plano grátis permite **5 GB** de saída por ciclo. O ciclo atual vai de **{ini:%d/%m} a {fim:%d/%m}**. "
+               f"Para não estourar, o site precisa gastar em média até **{limite_dia:.0f} MB por dia**. "
+               "Se passar de 5 GB, o Supabase pode deixar o site fora do ar até virar o ciclo.")
     if not e.get("configurado"):
-        st.warning("Para ver o consumo real, coloque nos segredos do site (Streamlit › Settings › Secrets) as linhas "
-                   "`SUPABASE_PAT = \"sbp_...\"` e `SUPABASE_ORG = \"slug-da-organizacao\"`. O token sai em "
-                   "supabase.com/dashboard/account/tokens, com a permissão de leitura de uso (analytics_usage_read ou billing_read); "
-                   "o slug é o que aparece em supabase.com/dashboard/org/<slug>.", icon=":material/key:")
+        st.warning("Falta ligar a leitura do consumo real. Nos segredos do site (Streamlit › Settings › Secrets), coloque "
+                   "`SUPABASE_PAT = \"sbp_...\"` e `SUPABASE_ORG = \"slug-da-organizacao\"`. O token é criado em "
+                   "supabase.com/dashboard/account/tokens e começa com **sbp_** (não é a chave do projeto, que começa com eyJ). "
+                   "O slug é o que aparece em supabase.com/dashboard/org/<slug>.", icon=":material/key:")
     elif "erro" in e:
-        st.error(f"Não consegui ler o consumo no Supabase ({e['erro']}). Confira o token e o slug nos segredos do site.")
+        st.error(f"Não consegui ler o consumo real no Supabase. {e['erro']}", icon=":material/key:")
     else:
+        usado_mb, resta_mb = e["gb"] * 1000, max(COTA_MB - e["gb"] * 1000, 0)
         nivel = us.alerta()
-        cor = {"critico": "🔴", "atencao": "🟠"}.get(nivel, "🟢")
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Saída usada", f"{e['gb']:.2f} GB".replace(".", ","), f"{e['pct'] * 100:.0f}% de 5 GB", delta_color="off")
-        k2.metric("No ritmo atual, fecha o ciclo com", f"{e['projecao']:.1f} GB".replace(".", ","),
-                  "passa da cota" if e["projecao"] > us.COTA_GB else "dentro da cota", delta_color="inverse" if e["projecao"] > us.COTA_GB else "off")
-        k3.metric("Dias do ciclo", f"{e['dias_passados']} de {e['dias_ciclo']}", f"vira em {e['fim']:%d/%m}", delta_color="off")
-        k4.metric("Pode gastar por dia até virar", f"{e['por_dia_restante'] * 1000:.0f} MB", delta_color="off")
-        st.progress(min(e["pct"], 1.0), text=f"{cor} {e['ini']:%d/%m} a {e['fim']:%d/%m}"
-                    + (" · modo econômico ligado" if nivel else ""))
+        if e["projecao"] > us.COTA_GB:
+            frase = (f"No ritmo atual, o ciclo fecha com cerca de **{_br(e['projecao'])} GB**, acima dos 5 GB. "
+                     f"Para caber, o site pode gastar até **{e['por_dia_restante'] * 1000:.0f} MB por dia** até {fim:%d/%m}.")
+        else:
+            frase = (f"No ritmo atual, o ciclo fecha com cerca de **{_br(e['projecao'])} GB**, dentro dos 5 GB. "
+                     f"Sobram **{e['por_dia_restante'] * 1000:.0f} MB por dia** até {fim:%d/%m}.")
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Já usado no ciclo", f"{usado_mb / 1000:.2f} GB".replace(".", ","), f"{e['pct'] * 100:.0f}% dos 5 GB", delta_color="off", delta_arrow="off")
+        k2.metric("Ainda disponível", f"{resta_mb / 1000:.2f} GB".replace(".", ","), f"faltam {max(dias_ciclo - e['dias_passados'], 0)} dias", delta_color="off", delta_arrow="off")
+        k3.metric("Previsão para o fim do ciclo", f"{e['projecao']:.1f} GB".replace(".", ","),
+                  "acima do grátis" if e["projecao"] > us.COTA_GB else "dentro do grátis",
+                  delta_color="inverse" if e["projecao"] > us.COTA_GB else "off", delta_arrow="off")
+        st.progress(min(e["pct"], 1.0), text=f"{e['pct'] * 100:.0f}% dos 5 GB usados")
+        (st.error if nivel == "critico" else st.warning if nivel else st.success)(
+            frase + (" O modo econômico está ligado." if nivel else ""))
         if e["dias"]:
-            st.caption("Saída por dia (GB), medida pelo Supabase")
-            st.bar_chart(pd.DataFrame({"GB": list(e["dias"].values())}, index=list(e["dias"].keys())), height=180)
+            st.markdown("**Gasto por dia** · a linha tracejada é o limite do dia para caber no grátis")
+            _grafico_dias({k: v * 1000 for k, v in e["dias"].items()}, ini, min(hoje, fim), limite_dia)
         if e["partes"]:
-            st.dataframe({"Serviço": list(e["partes"]), "GB": [round(v, 3) for v in e["partes"].values()]}, hide_index=True, width="stretch")
-        st.caption("Números do próprio Supabase (atraso de até 1 hora). Com 70% da cota, ou se o ritmo passar da cota, o site entra em modo econômico.")
-    # ---------------------------------------------------------------- medido pelo site
+            tot = sum(e["partes"].values()) or 1
+            st.markdown("**Onde foi gasto** (segundo o Supabase)")
+            st.dataframe({"Serviço": [_SERVICOS.get(k, k) for k in e["partes"]],
+                          "MB": [round(v * 1000, 1) for v in e["partes"].values()],
+                          "% do usado": [f"{v / tot * 100:.0f}%" for v in e["partes"].values()]}, hide_index=True, width="stretch")
+        st.caption("Números do próprio Supabase, com atraso de até 1 hora. A previsão divide o usado pelos dias que passaram "
+                   "e multiplica pelos dias do ciclo, então nos primeiros dias ela oscila bastante.")
+    # ---------------------------------------------------------------- de onde vem: medido pelo site
     c = trafego.resumo_ciclo()
     r = trafego.resumo()
-    with st.expander(f"Medido pelo site neste ciclo: {c['gb'] * 1000:.0f} MB · hoje {r['mb']:.1f} MB", icon=":material/speed:",
-                     expanded=aberto and not e.get("gb")):
-        st.caption("Estimativa do servidor do site, somando o tamanho de cada resposta do banco e de cada arquivo baixado. "
-                   "Não zera no Reboot (fica guardada no banco a cada 15 minutos). Mostra de onde vem o consumo.")
+    with st.expander(f"De onde vem o gasto (medido pelo site): {c['gb'] * 1000:.0f} MB no ciclo, {r['mb']:.0f} MB hoje",
+                     icon=":material/search:", expanded=aberto and "gb" not in e):
+        st.caption("Conta feita pelo próprio site: soma o tamanho de cada consulta ao banco e de cada arquivo baixado. "
+                   "É uma estimativa (o número oficial é o de cima), mas mostra quais partes do site mais gastam. "
+                   "Começou a contar em 21/12; não zera no Reboot.")
         if c["itens"]:
-            st.dataframe({"Origem": [k for k, _ in c["itens"]], "MB no ciclo": [round(v, 1) for _, v in c["itens"]]}, hide_index=True, width="stretch")
+            tot = sum(v for _, v in c["itens"]) or 1
+            st.dataframe({"O que gastou": [_nome_origem(k) for k, _ in c["itens"]],
+                          "MB no ciclo": [round(v, 1) for _, v in c["itens"]],
+                          "% do medido": [f"{v / tot * 100:.0f}%" for _, v in c["itens"]]}, hide_index=True, width="stretch")
         if c["dias"]:
-            st.bar_chart(pd.DataFrame({"MB": list(c["dias"].values())}, index=list(c["dias"].keys())), height=160)
-        if r["itens"]:
-            st.caption(f"Hoje, desde {r['desde']}")
-            st.dataframe({"Origem": [k for k, _ in r["itens"]], "MB hoje": [round(v, 2) for _, v in r["itens"]]}, hide_index=True, width="stretch")
+            st.markdown("**Gasto por dia, medido pelo site**")
+            _grafico_dias(c["dias"], ini, min(hoje, fim), limite_dia)
 
 
 def _aba_concorrentes() -> None:
