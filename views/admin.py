@@ -100,17 +100,17 @@ def _grafico_dias(dias_mb: dict, ini, ate, limite_mb: float) -> None:
     while d <= ate:
         mb = float(dias_mb.get(d.isoformat(), 0))
         linhas.append({"Dia": d.strftime("%d/%m"), "MB": round(mb, 1),
-                       "Situação": "Acima do limite do dia" if mb > limite_mb else "Dentro do limite do dia"})
+                       "Situação": "Acima da média ideal" if mb > limite_mb else "Dentro da média ideal"})
         d += _dt.timedelta(days=1)
     df = pd.DataFrame(linhas)
-    cores = alt.Scale(domain=["Dentro do limite do dia", "Acima do limite do dia"], range=["#2E9E6A", "#D64545"])
+    cores = alt.Scale(domain=["Dentro da média ideal", "Acima da média ideal"], range=["#2E9E6A", "#D64545"])
     barras = alt.Chart(df).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, size=22).encode(
         x=alt.X("Dia:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
         y=alt.Y("MB:Q", title="MB no dia"),
         color=alt.Color("Situação:N", scale=cores, legend=alt.Legend(orient="top", title=None)),
         tooltip=["Dia", alt.Tooltip("MB:Q", format=",.1f"), "Situação"])
     linha = alt.Chart(pd.DataFrame({"y": [limite_mb]})).mark_rule(strokeDash=[6, 4], color="#8A8F98").encode(y="y:Q")
-    rotulo = alt.Chart(pd.DataFrame({"y": [limite_mb], "t": [f"limite do dia: {limite_mb:.0f} MB"]})).mark_text(
+    rotulo = alt.Chart(pd.DataFrame({"y": [limite_mb], "t": [f"média ideal: {limite_mb:.0f} MB por dia"]})).mark_text(
         align="left", dx=4, dy=-7, color="#8A8F98", fontSize=11).encode(y="y:Q", x=alt.value(0), text="t:N")
     st.altair_chart((barras + linha + rotulo).properties(height=220), width="stretch")
 
@@ -140,37 +140,47 @@ def _painel_trafego(aberto: bool = False) -> None:
         st.error(f"Não consegui ler o consumo real no Supabase. {e['erro']}", icon=":material/key:")
     else:
         usado_mb, resta_mb = e["gb"] * 1000, max(COTA_MB - e["gb"] * 1000, 0)
+        ideal, atual = e["media_ideal"] * 1000, e["media_atual"] * 1000
         nivel = us.alerta()
-        if e["projecao"] > us.COTA_GB:
-            frase = (f"No ritmo atual, o ciclo fecha com cerca de **{_br(e['projecao'])} GB**, acima dos 5 GB. "
-                     f"Para caber, o site pode gastar até **{e['por_dia_restante'] * 1000:.0f} MB por dia** até {fim:%d/%m}.")
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Já usado no ciclo", f"{_br(usado_mb)} MB" if usado_mb < 1000 else f"{usado_mb / 1000:.2f} GB".replace(".", ","),
+                  f"{e['pct'] * 100:.0f}% dos 5 GB", delta_color="off", delta_arrow="off")
+        k2.metric("Média ideal por dia", f"{ideal:.0f} MB", "para caber nos 5 GB", delta_color="off", delta_arrow="off")
+        k3.metric("Média atual por dia", f"{atual:.0f} MB", "acima da ideal" if atual > ideal else "dentro da ideal",
+                  delta_color="inverse" if atual > ideal else "off", delta_arrow="off")
+        if e["esgota"]:
+            k4.metric("Cota acaba em", f"{e['esgota']:%d/%m}",
+                      f"~{e['dias_fora']} dias fora do ar", delta_color="inverse", delta_arrow="off")
         else:
-            frase = (f"No ritmo atual, o ciclo fecha com cerca de **{_br(e['projecao'])} GB**, dentro dos 5 GB. "
-                     f"Sobram **{e['por_dia_restante'] * 1000:.0f} MB por dia** até {fim:%d/%m}.")
-        k1, k2, k3 = st.columns(3)
-        k1.metric("Já usado no ciclo", f"{usado_mb / 1000:.2f} GB".replace(".", ","), f"{e['pct'] * 100:.0f}% dos 5 GB", delta_color="off", delta_arrow="off")
-        k2.metric("Ainda disponível", f"{resta_mb / 1000:.2f} GB".replace(".", ","), f"faltam {max(dias_ciclo - e['dias_passados'], 0)} dias", delta_color="off", delta_arrow="off")
-        k3.metric("Previsão para o fim do ciclo", f"{e['projecao']:.1f} GB".replace(".", ","),
-                  "acima do grátis" if e["projecao"] > us.COTA_GB else "dentro do grátis",
-                  delta_color="inverse" if e["projecao"] > us.COTA_GB else "off", delta_arrow="off")
-        st.progress(min(e["pct"], 1.0), text=f"{e['pct'] * 100:.0f}% dos 5 GB usados")
-        (st.error if nivel == "critico" else st.warning if nivel else st.success)(
+            k4.metric("Cota acaba em", "Não acaba", f"ciclo vira em {fim:%d/%m}", delta_color="off", delta_arrow="off")
+        st.progress(min(e["pct"], 1.0), text=f"{e['pct'] * 100:.0f}% dos 5 GB usados · faltam {max((fim - hoje).days, 0)} dias para virar o ciclo")
+        if e["esgota"]:
+            frase = (f"Gastando {atual:.0f} MB por dia (a média ideal é {ideal:.0f} MB), os 5 GB acabam por volta de "
+                     f"**{e['esgota']:%d/%m}** e o site pode ficar **fora do ar por cerca de {e['dias_fora']} dias**, até {fim:%d/%m}. "
+                     f"Para chegar até lá, o gasto precisa cair para até **{e['por_dia_restante'] * 1000:.0f} MB por dia**.")
+        else:
+            frase = (f"Gastando {atual:.0f} MB por dia (a média ideal é {ideal:.0f} MB), o ciclo fecha com cerca de "
+                     f"**{_br(e['projecao'])} GB** e o site não fica fora do ar. Ainda dá para gastar até "
+                     f"**{e['por_dia_restante'] * 1000:.0f} MB por dia** até {fim:%d/%m}.")
+        (st.error if e["esgota"] else st.warning if nivel else st.success)(
             frase + (" O modo econômico está ligado." if nivel else ""))
         if e["dias"]:
-            st.markdown("**Gasto por dia** · a linha tracejada é o limite do dia para caber no grátis")
-            _grafico_dias({k: v * 1000 for k, v in e["dias"].items()}, ini, min(hoje, fim), limite_dia)
-        if e["partes"]:
-            tot = sum(e["partes"].values()) or 1
+            st.markdown("**Gasto por dia** · a linha tracejada é a média ideal por dia")
+            _grafico_dias({k: v * 1000 for k, v in e["dias"].items()}, e.get("desde", ini).date() if e.get("desde") else ini,
+                          min(hoje, fim), limite_dia)
+        partes = {k: v for k, v in e["partes"].items() if v * 1000 >= 0.05}
+        if partes:
+            tot = sum(partes.values()) or 1
             st.markdown("**Onde foi gasto**")
-            st.dataframe({"Serviço": [_SERVICOS.get(k, k) for k in e["partes"]],
-                          "MB": [round(v * 1000, 1) for v in e["partes"].values()],
-                          "% do usado": [f"{v / tot * 100:.0f}%" for v in e["partes"].values()]}, hide_index=True, width="stretch")
+            ordem = sorted(partes.items(), key=lambda x: -x[1])
+            st.dataframe({"Serviço": [_SERVICOS.get(k, k) for k, _ in ordem], "MB": [round(v * 1000, 1) for _, v in ordem],
+                          "% do usado": [f"{v / tot * 100:.0f}%" for _, v in ordem]}, hide_index=True, width="stretch")
         if e.get("fonte") == "logs":
             sem, n = e.get("sem_tamanho", (0, 0))
             st.caption(f"Somado dos logs do Supabase: o tamanho de cada resposta entregue (site, programa e qualquer outro acesso), "
                        f"contando desde {e['desde']:%d/%m às %Hh}. O plano grátis guarda só 1 dia de log, então o que veio antes "
                        "disso não entra, e os números da tela Usage do Supabase podem ser um pouco diferentes. Atualiza a cada hora. "
-                       "A previsão usa o ritmo desde o início da contagem."
+                       "A média atual divide o usado pelos dias contados (hoje conta como dia inteiro)."
                        + (f" Nas últimas 24 h, {sem} de {n} respostas vieram sem tamanho informado (contam como zero)." if n and sem else ""))
             if e.get("diag"):
                 st.warning(f"Os logs não trouxeram o tamanho das respostas. Campos encontrados: {e['diag']}. Me mande esse aviso.")

@@ -222,15 +222,33 @@ def _egress_logs(ini: dt.date, fim: dt.date) -> dict:
     total = sum(partes.values())
     horas = sorted(h[1:] + "T00" if h.startswith("D") else h for h in g["horas"])
     desde = (dt.datetime.strptime(horas[0], "%Y-%m-%dT%H").replace(tzinfo=dt.timezone.utc) if horas else agora)
-    cobertas = max((agora - desde).total_seconds() / 86400, 1 / 24)
     total_dias = (fim - ini).days
     passados = max((agora.date() - ini).days + 1, 1)
-    proj = total / cobertas * total_dias
-    resta_dias = max((dt.datetime.combine(fim, dt.time(), dt.timezone.utc) - agora).total_seconds() / 86400, 1)
+    hoje_local = agora.astimezone(fuso).date()
+    contados = max((hoje_local - desde.astimezone(fuso).date()).days + 1, 1)   # dias de calendário contados (hoje inteiro)
     return {"configurado": True, "fonte": "logs", "ini": ini, "fim": fim, "gb": total, "pct": total / COTA_GB,
-            "partes": dict(partes), "dias": dict(dias), "projecao": proj, "dias_passados": passados, "dias_ciclo": total_dias,
-            "por_dia_restante": max(COTA_GB - total, 0) / resta_dias, "desde": desde.astimezone(fuso),
+            "partes": dict(partes), "dias": dict(dias), "dias_passados": passados, "dias_ciclo": total_dias,
+            **_ritmo(total, contados, ini, fim, hoje_local), "desde": desde.astimezone(fuso),
             "sem_tamanho": (g.get("sem", 0), g.get("n", 0)), "diag": g.get("diag", "")}
+
+
+def _ritmo(total_gb: float, dias_contados: int, ini: dt.date, fim: dt.date, hoje: dt.date) -> dict:
+    """Média ideal por dia (5 GB / dias do ciclo), média atual (usado / dias contados, hoje conta como dia inteiro),
+    previsão de fechamento no ritmo atual e o dia em que a cota acaba (None se não acaba antes de virar o ciclo)."""
+    total_dias = (fim - ini).days
+    restantes = max((fim - hoje).days, 0)                  # dias inteiros depois de hoje até virar
+    media = total_gb / max(dias_contados, 1)
+    sobra = max(COTA_GB - total_gb, 0)
+    esgota = None
+    if total_gb >= COTA_GB:
+        esgota = hoje
+    elif media > 0:
+        dia = hoje + dt.timedelta(days=int(sobra / media))
+        esgota = dia if dia < fim else None
+    return {"media_ideal": COTA_GB / total_dias, "media_atual": media, "dias_contados": dias_contados,
+            "projecao": total_gb + media * restantes, "esgota": esgota,
+            "dias_fora": (fim - esgota).days if esgota else 0,
+            "por_dia_restante": sobra / max(restantes + 1, 1)}
 
 
 def egress() -> dict:
@@ -279,10 +297,9 @@ def egress() -> dict:
         dias[dia] = dias.get(dia, 0) + _gb(b.get("quantity"))
     passados = max((fim_consulta.date() - ini).days + (fim_consulta.hour > 0), 1)
     total_dias = (fim - ini).days
-    proj = total / passados * total_dias
     return {"configurado": True, "ini": ini, "fim": fim, "gb": total, "pct": total / COTA_GB, "partes": partes,
-            "dias": dias, "projecao": proj, "dias_passados": passados, "dias_ciclo": total_dias,
-            "por_dia_restante": max(COTA_GB - total, 0) / max(total_dias - passados, 1)}
+            "dias": dias, "dias_passados": passados, "dias_ciclo": total_dias,
+            **_ritmo(total, passados, ini, fim, dt.datetime.now(dt.timezone.utc).date())}
 
 
 def alerta() -> str:
