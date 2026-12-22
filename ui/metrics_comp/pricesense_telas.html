@@ -2058,7 +2058,9 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
       if (acomp && Math.abs(D.vm[i] - tgt) >= 0.005) { nv = tgt; na = Math.min(nv, piso15(roundAtacado(nv * red, nv), nv)); rg = 12; }
       else {
       const programado = (D.tgp && D.tgp[i]) || (Math.abs(D.vm[i] - tgt) < 0.005 && (/^(11\b|10\b)/.test(tpp) || tpp.includes('PROMOCAO COMERCIAL') || tpp === 'APP' || tpp.endsWith(' APP')));
-      if (programado) { nv = D.vm[i]; na = D.am[i] > 0 ? Math.min(D.am[i], nv) : nv; rg = 8; }
+      /* programado e tirado da pendência: o preço é o target (atacado pela base de redução) e o item fica fora da
+         recomendação por 35 dias a partir da programação (22/12/2026) */
+      if (programado) { nv = tgt; na = Math.min(nv, piso15(roundAtacado(nv * red, nv), nv)); rg = 8; }
       else { nv = tgt; na = OVA.has(i) ? OVA.get(i) : Math.min(nv, piso15(roundAtacado(nv * red, nv), nv)); rg = 9; }
       }
     }
@@ -2083,6 +2085,7 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     { const d = D.dfim[i] - HOJE, dia = D.dfim[i] > 0 ? new Date(DF0 + (D.dfim[i] - 1) * 864e5).getUTCDay() : -1;
       REAP[i] = D.dfim[i] > 0 && (d === 0 || (d > 0 && d <= 6 && (dia === 6 || dia === 0))) ? 1 : 0; }
     MUD[i] = (Math.abs(nv - D.vm[i]) >= 0.005 || (D.am[i] > 0 && Math.abs(na - D.am[i]) >= 0.005) || (!(D.am[i] > 0) && na > 0)) ? 1 : 0;
+    if (rg === 8) { MUD[i] = 0; REAP[i] = 0; }                  // target programado: fora da recomendação e do aceite
   }
   /* atacado com desconto acima de 15% sobe até o primeiro preço válido dentro do limite */
   function piso15(na, nv){ const lim = nv * (1 - DESC_MAX); if (!(na > 0) || na >= lim - 1e-9) return na;
@@ -2155,6 +2158,13 @@ function roundAtacado(pa, vf){ if (!(pa > 0)) return 0; const vc = Math.round(vf
     const tgt = D.tgt && D.tgt[i] != null ? D.tgt[i] : null, tgf = !!(D.tgf && D.tgf[i]), trv = D.trava && D.trava[i] != null;
     const fechar = () => { L.push('', resultado(i)); return L.join('\n'); };
     /* 1. manchete: o que acontece com o preço */
+    if (RG[i] === 8) {                                    // target programado: só informa, sem recomendação
+      L.push('DIAGNÓSTICO', `Fora da recomendação até ${D.tga[i] || '–'}: o preço target de ${R$(tgt)} já foi programado pelo Pricing.`,
+        '', `O preço é o target de ${R$(tgt)} (sem a flag de seguir o mercado), com atacado de ${R$(NA[i])} pela base de redução. `
+        + `Nada vai para aceite nem para a importação da mesa enquanto a programação vale (35 dias a partir dela).`
+        + (Math.abs(D.vm[i] - tgt) >= 0.005 ? `\n\nO PDV da base ainda mostra ${R$(D.vm[i])}: confira se a programação já entrou no sistema.` : ''));
+      return L.join('\n');
+    }
     L.push('DIAGNÓSTICO', !isFinite(var_) ? `Novo varejo ${R$(nv)}.` : Math.abs(var_) < 0.0005 ? `Sem alteração: o varejo fica em ${R$(nv)}.`
       : `${var_ > 0 ? 'Sobe' : 'Baixa'} ${P1(Math.abs(var_))}: de ${R$(D.vm[i])} para ${R$(nv)}.`);
     /* 2. o que pesou na decisão */

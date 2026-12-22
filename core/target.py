@@ -342,13 +342,15 @@ def pendentes(df: pd.DataFrame, estados: list[str] | None, regras: pd.DataFrame 
 def marcar_programados(pares: list, usuario: str) -> int:
     """Tira da pendência os filial + produto confirmados pelo analista (importou o arquivo do target)."""
     agora = dt.datetime.now(dt.timezone.utc).isoformat()
+    # programado: fora da recomendação por 35 dias a partir da programação (o arquivo começa amanhã e vai até início + 34)
+    ate = (dt.datetime.now(FUSO).date() + dt.timedelta(days=VIGENCIA_DIAS)).isoformat()
     por_filial: dict[int, list[int]] = {}
     for f, p in pares:
         por_filial.setdefault(int(f), []).append(int(p))
     n = 0
     for f, ps in por_filial.items():
         for k in range(0, len(ps), 400):
-            r = (db.sb().table(TABELA).update({"programado_em": agora, "programado_por": usuario})
+            r = (db.sb().table(TABELA).update({"programado_em": agora, "programado_por": usuario, "vigencia_ate": ate})
                  .eq("filial", f).in_("produto", ps[k:k + 400]).is_("programado_em", "null").execute())
             n += len(r.data or [])
     vigentes.clear(); _foto()
